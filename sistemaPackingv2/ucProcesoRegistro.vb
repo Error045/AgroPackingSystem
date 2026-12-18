@@ -59,7 +59,7 @@ Public Class ucProcesoRegistro
                 "INNER JOIN calibres g ON a.calibres_id = g.id " &
                 "INNER JOIN recepciones h ON a.recepciones_id = h.id " &
                 "INNER JOIN personas i ON h.personas_id = i.id " &
-                "WHERE pr.procesos_id = @procid AND (a.estados_contenedores_id = 2 OR a.estados_contenedores_id = 3) " &
+                "WHERE pr.procesos_id = @procid AND a.estados_contenedores_id IN (1,2,3) " &
                 "ORDER BY CASE WHEN d.nombre = 'Procesado' THEN 1 ELSE 2 END ASC, a.fecha_registro DESC;"
 
             Dim da As New MySqlDataAdapter(sql, ConexionBD.conexion)

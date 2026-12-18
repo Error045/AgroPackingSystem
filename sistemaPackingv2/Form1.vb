@@ -502,10 +502,48 @@ Public Class Form1
         ' 1. Limpiamos el panel central
         pnlContenedor.Controls.Clear()
         ' 2. Instanciamos el UserControl Maestro (tu sala de espera con el DataGridView)
-        Dim ucReproceso As New ucReproceso()
+        Dim ucReproceso As New ucReprocesoEstado() ' Reemplaza 1 con el ID del reproceso deseado
         'vistaPaletizado se encargará de buscar en la BD al cargarse.
         ucReproceso.Dock = DockStyle.Fill
         pnlContenedor.Controls.Add(ucReproceso)
 
+    End Sub
+
+    Private Sub Button4_Click(sender As Object, e As EventArgs) Handles Button4.Click
+        ' 1. Limpiamos el panel central
+        pnlContenedor.Controls.Clear()
+        ' 2. Instanciamos el UserControl Maestro (tu sala de espera con el DataGridView)
+        Dim ucReprocesovalidaciones As New ucReprocesoCalibradoPesaje(4) ' Reemplaza 1 con el ID del reproceso deseado
+        'vistaPaletizado se encargará de buscar en la BD al cargarse.
+        ucReprocesovalidaciones.Dock = DockStyle.Fill
+        pnlContenedor.Controls.Add(ucReprocesovalidaciones)
+
+    End Sub
+
+    Private Sub Button5_Click(sender As Object, e As EventArgs) Handles Button5.Click
+        ' 1. Limpiamos el panel central
+        pnlContenedor.Controls.Clear()
+        ' 2. Instanciamos el UserControl Maestro (tu sala de espera con el DataGridView)
+        Dim ucReproceso As New ucReproceso() ' Reemplaza 1 con el ID del reproceso deseado
+        'vistaPaletizado se encargará de buscar en la BD al cargarse.
+        ucReproceso.Dock = DockStyle.Fill
+        pnlContenedor.Controls.Add(ucReproceso)
+
+    End Sub
+
+    Private Sub Button6_Click(sender As Object, e As EventArgs) Handles Button6.Click
+        ' 1. Limpiamos el panel central
+        pnlContenedor.Controls.Clear()
+        ' 2. Instanciamos el UserControl Maestro (tu sala de espera con el DataGridView)
+        Dim ucBinActivo As New ucBinActivo() ' Reemplaza 1 con el ID del reproceso deseado
+        'vistaPaletizado se encargará de buscar en la BD al cargarse.
+        ucBinActivo.Dock = DockStyle.Fill
+        pnlContenedor.Controls.Add(ucBinActivo)
+
+    End Sub
+
+    Private Sub btnGuiaDespacho_Click(sender As Object, e As EventArgs) Handles btnGuiaDespacho.Click
+        pnlContenedor.Controls.Clear()
+        pnlContenedor.Controls.Add(New ucGuiaDespacho With {.Dock = DockStyle.Fill})
     End Sub
 End Class

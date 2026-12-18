@@ -20,7 +20,7 @@ Public Class ucNuevoProceso
                             "INNER JOIN contenedores b ON a.id = b.recepciones_id " &
                             "INNER JOIN personas c ON a.personas_id = c.id " &
                             "INNER JOIN tipos_recepciones d ON a.tipos_recepciones_id = d.id " &
-                            "WHERE a.estados_recepciones_id = 2 " &
+                            "WHERE a.estados_recepciones_id IN (1,2) AND d.id IN (1,2) " &
                             "GROUP BY a.id, d.tipo, c.nombre;"
 
         dtRecepciones = ObtenerDatos(sql)
@@ -106,13 +106,13 @@ Public Class ucNuevoProceso
 
         Try
             ConexionBD.Abrir()
-            Dim sqlValidacion As String = "SELECT COUNT(*) FROM procesos WHERE estados_procesos_id = 1"
-            Dim conteoAbiertas As Integer = Convert.ToInt32(ConexionBD.EjecutarEscalar(sqlValidacion))
+            '   Dim sqlValidacion As String = "SELECT COUNT(*) FROM procesos WHERE estados_procesos_id = 1"
+            '   Dim conteoAbiertas As Integer = Convert.ToInt32(ConexionBD.EjecutarEscalar(sqlValidacion))
 
-            If conteoAbiertas > 0 Then
-                MessageBox.Show("Existe un Proceso 'Abierto'. Debe cerrarlo antes de continuar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning)
-                Return
-            End If
+            '   If conteoAbiertas > 0 Then
+            '  MessageBox.Show("Existe un Proceso 'Abierto'. Debe cerrarlo antes de continuar.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            '  Return
+            '    End If
         Catch ex As Exception
             MessageBox.Show("Error al validar procesos abiertos: " & ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
             Return
@@ -143,8 +143,7 @@ Public Class ucNuevoProceso
                     ' PASO B: ITERAR POR CADA FILA DEL DATAGRIDVIEW
                     Dim sqlDetalle As String =
                         "INSERT INTO procesos_recepciones (procesos_id, recepciones_id, created_at, updated_at) " &
-                        "VALUES (@idProceso, @idRecepcion, NOW(), NOW()); " &
-                        "UPDATE recepciones SET estados_recepciones_id = 3, updated_at = NOW() WHERE id = @idRecepcion; " &
+                        "VALUES (@idProceso, @idRecepcion, NOW(), NOW()); " &                                          ' "UPDATE recepciones SET estados_recepciones_id = 3, updated_at = NOW() WHERE id = @idRecepcion; " & 
                         "UPDATE contenedores SET estados_contenedores_id = 2 WHERE recepciones_id = @idRecepcion; " &
                         "INSERT INTO contenedores_historial (tipos_movimientos_id, tipos_contenedores_id, contenedores_id, " &
                         "tipos_ubicaciones_id, estados_contenedores_id, kilos_brutos, kilos_netos, fecha_movimiento, users_id) " &

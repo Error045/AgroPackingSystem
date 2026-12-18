@@ -36,42 +36,38 @@ Partial Class ucValidacionPalletDespacho
         '
         Me.Label1.AutoSize = True
         Me.Label1.Font = New System.Drawing.Font("Microsoft Sans Serif", 13.8!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.Label1.Location = New System.Drawing.Point(32, 32)
-        Me.Label1.Margin = New System.Windows.Forms.Padding(4, 0, 4, 0)
+        Me.Label1.Location = New System.Drawing.Point(24, 26)
         Me.Label1.Name = "Label1"
-        Me.Label1.Size = New System.Drawing.Size(345, 29)
+        Me.Label1.Size = New System.Drawing.Size(274, 24)
         Me.Label1.TabIndex = 17
         Me.Label1.Text = "VALIDAR PALLET DESPACHO"
         '
         'dgvDisponibles
         '
         Me.dgvDisponibles.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
-        Me.dgvDisponibles.Location = New System.Drawing.Point(37, 437)
-        Me.dgvDisponibles.Margin = New System.Windows.Forms.Padding(4)
+        Me.dgvDisponibles.Location = New System.Drawing.Point(28, 355)
         Me.dgvDisponibles.Name = "dgvDisponibles"
         Me.dgvDisponibles.RowHeadersWidth = 51
         Me.dgvDisponibles.RowTemplate.Height = 24
-        Me.dgvDisponibles.Size = New System.Drawing.Size(1033, 187)
+        Me.dgvDisponibles.Size = New System.Drawing.Size(775, 152)
         Me.dgvDisponibles.TabIndex = 16
         '
         'dgvContenedores
         '
         Me.dgvContenedores.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize
-        Me.dgvContenedores.Location = New System.Drawing.Point(37, 189)
-        Me.dgvContenedores.Margin = New System.Windows.Forms.Padding(4)
+        Me.dgvContenedores.Location = New System.Drawing.Point(28, 154)
         Me.dgvContenedores.Name = "dgvContenedores"
         Me.dgvContenedores.RowHeadersWidth = 51
         Me.dgvContenedores.RowTemplate.Height = 24
-        Me.dgvContenedores.Size = New System.Drawing.Size(1033, 187)
+        Me.dgvContenedores.Size = New System.Drawing.Size(775, 152)
         Me.dgvContenedores.TabIndex = 15
         '
         'btnProcederPesaje
         '
         Me.btnProcederPesaje.Font = New System.Drawing.Font("Microsoft Sans Serif", 13.8!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.btnProcederPesaje.Location = New System.Drawing.Point(460, 653)
-        Me.btnProcederPesaje.Margin = New System.Windows.Forms.Padding(4)
+        Me.btnProcederPesaje.Location = New System.Drawing.Point(345, 531)
         Me.btnProcederPesaje.Name = "btnProcederPesaje"
-        Me.btnProcederPesaje.Size = New System.Drawing.Size(207, 118)
+        Me.btnProcederPesaje.Size = New System.Drawing.Size(155, 96)
         Me.btnProcederPesaje.TabIndex = 14
         Me.btnProcederPesaje.Text = "Pesaje"
         Me.btnProcederPesaje.UseVisualStyleBackColor = True
@@ -79,26 +75,24 @@ Partial Class ucValidacionPalletDespacho
         'txtBusqueda
         '
         Me.txtBusqueda.Font = New System.Drawing.Font("Microsoft Sans Serif", 16.2!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.txtBusqueda.Location = New System.Drawing.Point(192, 93)
-        Me.txtBusqueda.Margin = New System.Windows.Forms.Padding(4)
+        Me.txtBusqueda.Location = New System.Drawing.Point(144, 76)
         Me.txtBusqueda.Name = "txtBusqueda"
-        Me.txtBusqueda.Size = New System.Drawing.Size(341, 38)
+        Me.txtBusqueda.Size = New System.Drawing.Size(257, 32)
         Me.txtBusqueda.TabIndex = 13
         '
         'lblContenedor
         '
         Me.lblContenedor.AutoSize = True
         Me.lblContenedor.Font = New System.Drawing.Font("Microsoft Sans Serif", 12.0!, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
-        Me.lblContenedor.Location = New System.Drawing.Point(32, 102)
-        Me.lblContenedor.Margin = New System.Windows.Forms.Padding(4, 0, 4, 0)
+        Me.lblContenedor.Location = New System.Drawing.Point(24, 83)
         Me.lblContenedor.Name = "lblContenedor"
-        Me.lblContenedor.Size = New System.Drawing.Size(114, 25)
+        Me.lblContenedor.Size = New System.Drawing.Size(88, 20)
         Me.lblContenedor.TabIndex = 12
         Me.lblContenedor.Text = "N° PALLET"
         '
         'ucValidacionPalletDespacho
         '
-        Me.AutoScaleDimensions = New System.Drawing.SizeF(8.0!, 16.0!)
+        Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
         Me.Controls.Add(Me.Label1)
         Me.Controls.Add(Me.dgvDisponibles)
@@ -106,8 +100,9 @@ Partial Class ucValidacionPalletDespacho
         Me.Controls.Add(Me.btnProcederPesaje)
         Me.Controls.Add(Me.txtBusqueda)
         Me.Controls.Add(Me.lblContenedor)
+        Me.Margin = New System.Windows.Forms.Padding(2, 2, 2, 2)
         Me.Name = "ucValidacionPalletDespacho"
-        Me.Size = New System.Drawing.Size(1100, 800)
+        Me.Size = New System.Drawing.Size(825, 650)
         CType(Me.dgvDisponibles, System.ComponentModel.ISupportInitialize).EndInit()
         CType(Me.dgvContenedores, System.ComponentModel.ISupportInitialize).EndInit()
         Me.ResumeLayout(False)
