@@ -19,16 +19,11 @@ Public Class ucUbicacionPalletsDespacho
     ' 1. Llenamos el ComboBox con las ubicaciones y su DISPONIBILIDAD
     Private Sub CargarUbicaciones()
         Try
-            ' Ajustamos la consulta para calcular la ocupación basada en los Pallets
+            ' Ocupación común a bins y pallets (ver OcupacionUbicaciones.vb)
             Dim sql As String =
-                "SELECT u.id, CONCAT(u.nombre, ' (Disp: ', (u.capacidad - IFNULL(p.Ocupados, 0)), ')') AS DisplayName " &
+                "SELECT u.id, " & OcupacionUbicaciones.ColumnaNombre("u", "p") & " AS DisplayName " &
                 "FROM tipos_ubicaciones u " &
-                "LEFT JOIN (" &
-                "   SELECT tipos_ubicaciones_id, COUNT(id) as Ocupados " &
-                "   FROM pallets " &
-                "   WHERE estados_contenedores_id = 2 " & ' Ajustado al nombre común de estado
-                "   GROUP BY tipos_ubicaciones_id" &
-                ") p ON u.id = p.tipos_ubicaciones_id " &
+                "LEFT JOIN " & OcupacionUbicaciones.SubconsultaOcupados() & " p ON u.id = p.tipos_ubicaciones_id " &
                 "WHERE u.estado = 1 AND u.id <> 1"
 
             dtUbicaciones = ObtenerDatos(sql) ' Utiliza tu función global
@@ -107,6 +102,9 @@ Public Class ucUbicacionPalletsDespacho
                 Return
             End If
         Next
+
+        ' Cámara llena: se avisa y el operario decide (ver OcupacionUbicaciones.vb)
+        If Not OcupacionUbicaciones.ConfirmarCapacidad(OcupacionUbicaciones.ContarPorUbicacion(dgvResumen, "colUbicacion")) Then Return
 
         Dim idUsuario As Integer = 1 ' Reemplazar por tu variable de sesión global
 

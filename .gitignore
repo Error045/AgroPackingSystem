@@ -15,3 +15,8 @@
 ## Otros temporales
 *.cache
 *.log
+
+# Volcados de la base y archivos de entrega (los scripts de docs/sql sí se versionan)
+/*.sql
+*.zip
+/files/

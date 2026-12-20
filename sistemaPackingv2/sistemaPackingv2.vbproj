@@ -15,7 +15,7 @@
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <Deterministic>true</Deterministic>
     <IsWebBootstrapper>false</IsWebBootstrapper>
-    <PublishUrl>D:\Proyectos_sistemas\02_Visual_basic\version Instalable7RecpBloque\</PublishUrl>
+    <PublishUrl>C:\Users\Gabriel\Desktop\Versiones instalables de sistema packing visual basic\</PublishUrl>
     <Install>true</Install>
     <InstallFrom>Disk</InstallFrom>
     <UpdateEnabled>false</UpdateEnabled>
@@ -25,7 +25,7 @@
     <UpdatePeriodically>false</UpdatePeriodically>
     <UpdateRequired>false</UpdateRequired>
     <MapFileExtensions>true</MapFileExtensions>
-    <ApplicationRevision>27</ApplicationRevision>
+    <ApplicationRevision>30</ApplicationRevision>
     <ApplicationVersion>1.0.0.%2a</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -75,6 +75,12 @@
   <PropertyGroup>
     <SignManifests>true</SignManifests>
   </PropertyGroup>
+  <PropertyGroup>
+    <TargetZone>LocalIntranet</TargetZone>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationManifest>My Project\app.manifest</ApplicationManifest>
+  </PropertyGroup>
   <ItemGroup>
     <Reference Include="BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938, processorArchitecture=MSIL">
       <HintPath>..\packages\BouncyCastle.Cryptography.2.6.2\lib\net461\BouncyCastle.Cryptography.dll</HintPath>
@@ -116,6 +122,7 @@
       <HintPath>..\packages\System.Memory.4.5.5\lib\net461\System.Memory.dll</HintPath>
     </Reference>
     <Reference Include="System.Numerics" />
+    <Reference Include="System.Security" />
     <Reference Include="System.Numerics.Vectors, Version=4.1.4.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
       <HintPath>..\packages\System.Numerics.Vectors.4.5.0\lib\net46\System.Numerics.Vectors.dll</HintPath>
     </Reference>
@@ -159,6 +166,8 @@
   <ItemGroup>
     <Compile Include="BasculaManager.vb" />
     <Compile Include="ConexionBD.vb" />
+    <Compile Include="ConfigConexion.vb" />
+    <Compile Include="OcupacionUbicaciones.vb" />
     <Compile Include="ctlObjeto.Designer.vb">
       <DependentUpon>ctlObjeto.vb</DependentUpon>
     </Compile>
@@ -170,10 +179,15 @@
     <Compile Include="Form1.vb">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Form1.MenuArrastre.vb">
+      <DependentUpon>Form1.vb</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Form1.Designer.vb">
       <DependentUpon>Form1.vb</DependentUpon>
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Modelos.vb" />
     <Compile Include="My Project\AssemblyInfo.vb" />
     <Compile Include="My Project\Application.Designer.vb">
       <AutoGen>True</AutoGen>
@@ -189,9 +203,20 @@
       <DependentUpon>Settings.settings</DependentUpon>
       <DesignTimeSharedInput>True</DesignTimeSharedInput>
     </Compile>
+    <Compile Include="Reglas.vb" />
+    <Compile Include="ReglasGuia.vb" />
+    <Compile Include="RepositorioBins.vb" />
+    <Compile Include="ServicioGuias.vb" />
+    <Compile Include="ServicioMovimientos.vb" />
     <Compile Include="SesionPesaje.vb" />
     <Compile Include="Settings.vb" />
     <Compile Include="TouchDialogs.vb" />
+    <Compile Include="ucBinActivo.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ucGuiaDespacho.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="ucCaja.Designer.vb">
       <DependentUpon>ucCaja.vb</DependentUpon>
     </Compile>
@@ -256,6 +281,12 @@
       <DependentUpon>ucDashboardPallet.vb</DependentUpon>
     </Compile>
     <Compile Include="ucDashboardPallet.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ucDespachoValidacion.Designer.vb">
+      <DependentUpon>ucDespachoValidacion.vb</DependentUpon>
+    </Compile>
+    <Compile Include="ucDespachoValidacion.vb">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="ucEditarProceso.Designer.vb">
@@ -450,10 +481,40 @@
     <Compile Include="ucReporteFIFO.vb">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="ucReportePallets.Designer.vb">
+      <DependentUpon>ucReportePallets.vb</DependentUpon>
+    </Compile>
+    <Compile Include="ucReportePallets.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="ucReproceso.Designer.vb">
       <DependentUpon>ucReproceso.vb</DependentUpon>
     </Compile>
     <Compile Include="ucReproceso.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ucReprocesoCalibrado.Designer.vb">
+      <DependentUpon>ucReprocesoCalibrado.vb</DependentUpon>
+    </Compile>
+    <Compile Include="ucReprocesoCalibrado.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ucReprocesoCalibradoPesaje.Designer.vb">
+      <DependentUpon>ucReprocesoCalibradoPesaje.vb</DependentUpon>
+    </Compile>
+    <Compile Include="ucReprocesoCalibradoPesaje.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ucReprocesoCalibradoValidacion.Designer.vb">
+      <DependentUpon>ucReprocesoCalibradoValidacion.vb</DependentUpon>
+    </Compile>
+    <Compile Include="ucReprocesoCalibradoValidacion.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ucReprocesoEstado.Designer.vb">
+      <DependentUpon>ucReprocesoEstado.vb</DependentUpon>
+    </Compile>
+    <Compile Include="ucReprocesoEstado.vb">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="ucResumen.Designer.vb">
@@ -587,6 +648,9 @@
     <EmbeddedResource Include="ucDashboardPallet.resx">
       <DependentUpon>ucDashboardPallet.vb</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="ucDespachoValidacion.resx">
+      <DependentUpon>ucDespachoValidacion.vb</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="ucEditarProceso.resx">
       <DependentUpon>ucEditarProceso.vb</DependentUpon>
     </EmbeddedResource>
@@ -683,8 +747,23 @@
     <EmbeddedResource Include="ucReporteFIFO.resx">
       <DependentUpon>ucReporteFIFO.vb</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="ucReportePallets.resx">
+      <DependentUpon>ucReportePallets.vb</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="ucReproceso.resx">
       <DependentUpon>ucReproceso.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="ucReprocesoCalibrado.resx">
+      <DependentUpon>ucReprocesoCalibrado.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="ucReprocesoCalibradoPesaje.resx">
+      <DependentUpon>ucReprocesoCalibradoPesaje.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="ucReprocesoCalibradoValidacion.resx">
+      <DependentUpon>ucReprocesoCalibradoValidacion.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="ucReprocesoEstado.resx">
+      <DependentUpon>ucReprocesoEstado.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="ucResumen.resx">
       <DependentUpon>ucResumen.vb</DependentUpon>
@@ -730,6 +809,7 @@
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
+    <None Include="My Project\app.manifest" />
     <None Include="My Project\Application.myapp">
       <Generator>MyApplicationCodeGenerator</Generator>
       <LastGenOutput>Application.Designer.vb</LastGenOutput>

@@ -23,8 +23,8 @@ Public Class ucTicket
             ConexionBD.Abrir()
 
             Dim sql As String = "SELECT codigo, recepcion,prefijo , tipo,productor, producto, variedad, tara, bruto, neto, ciclo, numero_pesaje, numero, calibre, estado, fecha, hora " &
-                             "FROM vw_recepciones_detalles_resumen " &
-                             "WHERE recepcion = @idR AND ciclo = @ciclo"
+                               "FROM vw_recepciones_detalles_resumen " &
+                               "WHERE recepcion = @idR AND ciclo = @ciclo"
 
             Dim da As New MySqlDataAdapter(sql, ConexionBD.conexion)
             da.SelectCommand.Parameters.AddWithValue("@idR", _idRecepcion)
@@ -90,7 +90,7 @@ Public Class ucTicket
 
     Private Sub ImprimirTicketIndividual(row As DataGridViewRow)
         Dim pd As New PrintDocument()
-        ' CORREGIDO: Medidas de 100mm x 200mm (394 x 787 centésimas de pulgada)
+        ' Medidas de 100mm x 150mm (394 x 590 centésimas de pulgada)
         pd.DefaultPageSettings.PaperSize = New PaperSize("100x150", 394, 590)
         pd.DefaultPageSettings.Margins = New Margins(0, 0, 0, 0)
 
@@ -101,114 +101,72 @@ Public Class ucTicket
         pd.Print()
     End Sub
 
-    ' --- BOTÓN PARA IMPRIMIR ETIQUETA QR GIGANTE ---
-    Private Sub btnImpQr_Click(sender As Object, e As EventArgs) Handles btnImpQr.Click
+    ' --- BOTÓN PARA IMPRIMIR TICKET PEQUEÑO (60x40 mm) ---
+    Private Sub btnImp60X40_Click(sender As Object, e As EventArgs) Handles btnImp60X40.Click
         If dgvFinal.CurrentRow Is Nothing Then
             MessageBox.Show("Seleccione una fila primero.")
             Return
         End If
 
-        ' Ahora pasamos la fila completa, no solo el ID
         Dim filaSeleccionada = dgvFinal.CurrentRow
 
         Dim pd As New PrintDocument()
-        ' Ajustado a 100x150mm (394x590) para que quepa el QR gigante + los 7 datos + código de barras
-        pd.DefaultPageSettings.PaperSize = New PaperSize("100x150", 394, 590)
-        pd.DefaultPageSettings.Margins = New Margins(0, 0, 0, 0)
+        ' Configurado a un tamaño pequeño aproximado de 60mm x 40mm (236 x 157 centésimas de pulgada)
+        pd.DefaultPageSettings.PaperSize = New PaperSize("60x40", 236, 157)
+        pd.DefaultPageSettings.Margins = New Margins(5, 5, 5, 5)
 
         AddHandler pd.PrintPage, Sub(s, ev)
-                                     DisenoTicketQR_Grande(ev, filaSeleccionada)
+                                     DisenoTicketPequeno(ev, filaSeleccionada)
                                  End Sub
         pd.Print()
     End Sub
 
-    ' --- DISEÑO DEL TICKET QR GIGANTE (100mm x 150mm) ---
-    Private Sub DisenoTicketQR_Grande(e As PrintPageEventArgs, row As DataGridViewRow)
-        Dim anchoPapel As Integer = 394
-        Dim x As Integer = 20
-        Dim y As Integer = 20
+    ' --- DISEÑO DEL TICKET PEQUEÑO / RESUMIDO (60mm x 40mm) ---
+    Private Sub DisenoTicketPequeno(e As PrintPageEventArgs, row As DataGridViewRow)
+        Dim anchoPapel As Integer = 226 ' Ancho ajustado al papel pequeño con márgenes
+        Dim x As Integer = 5
+        Dim y As Integer = 5
 
-        Using fCalibreNumero As New Font("Arial", 38, FontStyle.Bold),
-              fCalibreLabel As New Font("Arial", 8, FontStyle.Bold),
-              fDatosLabel As New Font("Arial", 11, FontStyle.Bold),
-              fDatosValor As New Font("Arial", 11),
-              fTimestamp As New Font("Arial", 9, FontStyle.Italic)
+        Using fTitulo As New Font("Arial", 8, FontStyle.Bold),
+              fDatosValor As New Font("Arial", 7),
+              fNetoValue As New Font("Arial", 9, FontStyle.Bold)
 
             Dim codigoBin As String = ObtenerTextoCelda(row, "codigo")
-
-            ' 1. CÓDIGO QR GIGANTE A LA IZQUIERDA (220x220 px)
-            Dim tamQR As Integer = 220
-            Dim escritorQR As New ZXing.BarcodeWriter With {
-                .Format = ZXing.BarcodeFormat.QR_CODE
-            }
-            escritorQR.Options = New ZXing.QrCode.QrCodeEncodingOptions With {
-                .Height = tamQR,
-                .Width = tamQR,
-                .Margin = 0
-            }
-            Using bmpQR As Bitmap = escritorQR.Write(codigoBin)
-                If bmpQR IsNot Nothing Then
-                    e.Graphics.DrawImage(bmpQR, x, y, tamQR, tamQR)
-                End If
-            End Using
-
-            ' 2. RECUADRO DE CALIBRE (NÚMERO) A LA DERECHA
-            Dim numCalibre As String = ObtenerTextoCelda(row, "numero")
-            Dim recCalibre As New Rectangle(anchoPapel - 100, y, 80, 75)
-            e.Graphics.DrawRectangle(Pens.Black, recCalibre)
-
-            Dim tamCalLabel = e.Graphics.MeasureString("CALIBRE", fCalibreLabel)
-            e.Graphics.DrawString("CALIBRE", fCalibreLabel, Brushes.Black, recCalibre.X + (80 - tamCalLabel.Width) / 2, recCalibre.Y + 4)
-
-            Dim tamCalNum = e.Graphics.MeasureString(numCalibre, fCalibreNumero)
-            e.Graphics.DrawString(numCalibre, fCalibreNumero, Brushes.Black, recCalibre.X + (80 - tamCalNum.Width) / 2, recCalibre.Y + 18)
-
-            ' Avanzamos Y justo debajo del QR
-            y += tamQR + 10
-
-            ' LÍNEA SEPARADORA
-            e.Graphics.DrawLine(Pens.Black, x, y, anchoPapel - x, y)
-            y += 10
-
-            ' 3. LISTA DE DATOS SOLICITADOS
-            Dim etiqueta As String = ObtenerTextoCelda(row, "etiqueta")
-
-            Dim datos As New Dictionary(Of String, String) From {
-                {"Código ID:", codigoBin},
-                {"Recepción:", ObtenerTextoCelda(row, "recepcion")},
-                {"Tipo:", etiqueta},
-                {"Productor:", ObtenerTextoCelda(row, "productor")},
-                {"Producto:", ObtenerTextoCelda(row, "producto")},
-                {"Variedad:", ObtenerTextoCelda(row, "variedad")},
-                {"Calibre:", ObtenerTextoCelda(row, "calibre")}
-            }
-
-            Dim posXValor As Integer = 120 ' Tabulación para que los valores queden alineados
-            For Each item In datos
-                e.Graphics.DrawString(item.Key, fDatosLabel, Brushes.Black, x, y)
-                e.Graphics.DrawString(item.Value, fDatosValor, Brushes.Black, posXValor, y)
-                y += 24 ' Espaciado entre lineas
-            Next
-
-            ' LÍNEA SEPARADORA
-            y += 5
-            e.Graphics.DrawLine(Pens.Gray, x, y, anchoPapel - x, y)
-            y += 10
-
-            ' 4. CÓDIGO DE BARRAS INFERIOR
-            Using bmpBarcode As Bitmap = GenerarImagenBarcode(codigoBin)
-                If bmpBarcode IsNot Nothing Then
-                    Dim anchoBarcode As Integer = anchoPapel - (x * 2)
-                    ' Reducimos la altura del barcode a 60px para optimizar el espacio inferior
-                    e.Graphics.DrawImage(bmpBarcode, x, y, anchoBarcode, 60)
-                    y += 65
-                End If
-            End Using
-
-            ' 5. FECHA Y HORA AL FINAL
+            Dim productor As String = ObtenerTextoCelda(row, "productor")
+            Dim producto As String = ObtenerTextoCelda(row, "producto")
+            Dim calibreTexto As String = ObtenerTextoCelda(row, "calibre")
+            Dim neto As Decimal = ObtenerDecimalCelda(row, "neto")
             Dim fechaVal As String = ObtenerTextoCelda(row, "fecha")
             Dim horaVal As String = ObtenerTextoCelda(row, "hora")
-            e.Graphics.DrawString($"Fecha: {fechaVal} {horaVal}", fTimestamp, Brushes.Black, x, y)
+            Dim numeroPesaje As String = ObtenerTextoCelda(row, "numero_pesaje")
+
+            ' 1. TÍTULO COMPACTO
+            e.Graphics.DrawString("PALTAS EL CHEJO", fTitulo, Brushes.Black, x, y)
+            y += 11
+
+            e.Graphics.DrawLine(Pens.Black, x, y, anchoPapel - 5, y)
+            y += 3
+
+            ' 2. DATOS ESENCIALES (Con Calibre de texto, fecha, hora y pesaje)
+            e.Graphics.DrawString($"ID: {codigoBin}", fDatosValor, Brushes.Black, x, y)
+            y += 10
+            e.Graphics.DrawString($"Prod: {productor}", fDatosValor, Brushes.Black, x, y)
+            y += 10
+            e.Graphics.DrawString($"Fruta: {producto} | Cal: {calibreTexto}", fDatosValor, Brushes.Black, x, y)
+            y += 10
+            e.Graphics.DrawString($"Fecha: {fechaVal} {horaVal} | Pesaje: {numeroPesaje}", fDatosValor, Brushes.Black, x, y)
+            y += 11
+
+            ' 3. KILOS NETOS DESTACADOS
+            e.Graphics.DrawString($"Neto: {neto.ToString("#,##0.#")} kg", fNetoValue, Brushes.Black, x, y)
+            y += 14
+
+            ' 4. CÓDIGO DE BARRAS REDUCIDO
+            Using bmpBarcode As Bitmap = GenerarImagenBarcode(codigoBin)
+                If bmpBarcode IsNot Nothing Then
+                    e.Graphics.DrawImage(bmpBarcode, x, y, anchoPapel - (x * 2), 28)
+                End If
+            End Using
         End Using
     End Sub
 
@@ -219,14 +177,15 @@ Public Class ucTicket
         Dim y As Integer = 20
 
         Using fTitulo As New Font("Arial", 14, FontStyle.Bold),
-                fCalibreNumero As New Font("Arial", 38, FontStyle.Bold),
+                fCalibreNumero As New Font("Arial", 28, FontStyle.Bold),
                 fCalibreLabel As New Font("Arial", 8, FontStyle.Bold),
                 fDatosLabel As New Font("Arial", 11, FontStyle.Bold),
                 fDatosValor As New Font("Arial", 11),
+                fBrutoValue As New Font("Arial", 13, FontStyle.Bold),
                 fNetoValue As New Font("Arial", 15, FontStyle.Bold),
                 fTimestamp As New Font("Arial", 9, FontStyle.Italic)
 
-            ' 0. LEER EL ID Y EL PESAJE (Para usarlo al final junto a la fecha)
+            ' 0. LEER EL ID Y EL PESAJE
             Dim codigoBin As String = ObtenerTextoCelda(row, "codigo")
             Dim numeroPesaje As String = ObtenerTextoCelda(row, "numero_pesaje")
 
@@ -245,8 +204,8 @@ Public Class ucTicket
                 End If
             End Using
 
-            ' 2. RECUADRO DE CALIBRE A LA DERECHA
-            Dim numCalibre As String = ObtenerTextoCelda(row, "numero")
+            ' 2. RECUADRO DE CALIBRE A LA DERECHA (Usando el campo 'calibre')
+            Dim numCalibre As String = ObtenerTextoCelda(row, "calibre")
             Dim recCalibre As New Rectangle(anchoPapel - 100, y, 80, 75)
             e.Graphics.DrawRectangle(Pens.Black, recCalibre)
 
@@ -256,14 +215,13 @@ Public Class ucTicket
             Dim tamCalNum = e.Graphics.MeasureString(numCalibre, fCalibreNumero)
             e.Graphics.DrawString(numCalibre, fCalibreNumero, Brushes.Black, recCalibre.X + (80 - tamCalNum.Width) / 2, recCalibre.Y + 18)
 
-            ' 3. IMAGEN EN EL MEDIO (CENTRADA) CON RESPALDO DE TEXTO POR SEGURIDAD
+            ' 3. IMAGEN O TEXTO DEL MEDIO
             Dim imagenCargada As Boolean = False
             Try
-                ' Intenta cargar la imagen desde los recursos del proyecto
-                Dim imgLogo As Image = My.Resources.logo ' Reemplaza 'logo' por el nombre exacto de tu archivo de imagen
+                Dim imgLogo As Image = My.Resources.logo
                 If imgLogo IsNot Nothing Then
-                    Dim anchoImg As Integer = 180 ' Ajusta el ancho deseado
-                    Dim altoImg As Integer = 80  ' Ajusta la altura deseada (máx 75 para alinearse con el QR/Calibre)
+                    Dim anchoImg As Integer = 180
+                    Dim altoImg As Integer = 80
                     Dim xImg As Single = (anchoPapel - anchoImg) / 2
                     Dim yImg As Single = y + ((75 - altoImg) / 2)
 
@@ -271,11 +229,9 @@ Public Class ucTicket
                     imagenCargada = True
                 End If
             Catch
-                ' Si ocurre algún error al cargar la imagen, imagenCargada se mantiene en False
                 imagenCargada = False
             End Try
 
-            ' Si la imagen no se pudo cargar por seguridad, dibujamos el título de texto tradicional
             If Not imagenCargada Then
                 Dim titulo As String = "PALTAS EL CHEJO"
                 Dim tamTitulo = e.Graphics.MeasureString(titulo, fTitulo)
@@ -289,7 +245,7 @@ Public Class ucTicket
             e.Graphics.DrawLine(Pens.Black, x, y, anchoPapel - x, y)
             y += 15
 
-            ' 5. LECTURA Y DIBUJO DE DATOS (Se eliminó "Pesaje" de esta lista)
+            ' 5. LECTURA Y DIBUJO DE DATOS (Sin Bruto ni Neto en esta lista normal)
             Dim bruto As Decimal = ObtenerDecimalCelda(row, "bruto")
             Dim neto As Decimal = ObtenerDecimalCelda(row, "neto")
             Dim tara As Decimal = ObtenerDecimalCelda(row, "tara")
@@ -303,7 +259,6 @@ Public Class ucTicket
             {"Producto:", ObtenerTextoCelda(row, "producto")},
             {"Variedad:", ObtenerTextoCelda(row, "variedad")},
             {"Calibre:", ObtenerTextoCelda(row, "calibre")},
-            {"Kilos Brutos:", bruto.ToString("#,##0.#") & " kg"},
             {"Tara:", tara.ToString("#,##0.#") & " kg"}
         }
 
@@ -314,8 +269,12 @@ Public Class ucTicket
                 y += 26
             Next
 
-            ' 6. KILOS NETOS DESTACADOS
-            y += 5
+            ' 6. KILOS BRUTOS DESTACADOS
+            e.Graphics.DrawString("Kilos Brutos:", fDatosLabel, Brushes.Black, x, y)
+            e.Graphics.DrawString(bruto.ToString("#,##0.#") & " kg", fBrutoValue, Brushes.Black, posXValor, y)
+            y += 30
+
+            ' 7. KILOS NETOS DESTACADOS
             e.Graphics.DrawLine(Pens.Gray, x, y, anchoPapel - x, y)
             y += 10
             e.Graphics.DrawString("Kilos Netos:", fDatosLabel, Brushes.Black, x, y)
@@ -324,7 +283,7 @@ Public Class ucTicket
             e.Graphics.DrawLine(Pens.Gray, x, y, anchoPapel - x, y)
             y += 20
 
-            ' 7. CÓDIGO DE BARRAS INFERIOR
+            ' 8. CÓDIGO DE BARRAS INFERIOR
             Using bmpBarcode As Bitmap = GenerarImagenBarcode(codigoBin)
                 If bmpBarcode IsNot Nothing Then
                     Dim anchoBarcode As Integer = anchoPapel - (x * 2)
@@ -333,15 +292,13 @@ Public Class ucTicket
                 End If
             End Using
 
-            ' 8. FECHA Y HORA REGISTRO (Izquierda) + VALOR DE PESAJE (Derecha opuesta)
+            ' 9. FECHA Y HORA REGISTRO + VALOR DE PESAJE
             Dim fechaVal As String = ObtenerTextoCelda(row, "fecha")
             Dim horaVal As String = ObtenerTextoCelda(row, "hora")
 
-            ' Dibujar Fecha y Hora a la izquierda
             Dim textoFecha As String = $"Fecha Reg: {fechaVal} {horaVal}"
             e.Graphics.DrawString(textoFecha, fTimestamp, Brushes.Black, x, y)
 
-            ' Dibujar Pesaje al lado derecho opuesto del papel
             If Not String.IsNullOrEmpty(numeroPesaje) Then
                 Dim textoPesaje As String = $"Pesaje: {numeroPesaje}"
                 Dim tamPesaje = e.Graphics.MeasureString(textoPesaje, fTimestamp)
@@ -351,7 +308,7 @@ Public Class ucTicket
         End Using
     End Sub
 
-    ' --- VISTA PREVIA CORREGIDA ---
+    ' --- VISTA PREVIA ---
     Private Sub btnVistaPrevia_Click(sender As Object, e As EventArgs) Handles btnVistaPrevia.Click
         If dgvFinal.CurrentRow Is Nothing Then
             MessageBox.Show("Seleccione una fila en la tabla primero.")
@@ -360,7 +317,6 @@ Public Class ucTicket
 
         Try
             Dim pd As New PrintDocument()
-            ' CORREGIDO: Medida 100x200mm para que la previa concuerde con el diseño
             pd.DefaultPageSettings.PaperSize = New PaperSize("100x200", 394, 787)
             pd.DefaultPageSettings.Margins = New Margins(0, 0, 0, 0)
 

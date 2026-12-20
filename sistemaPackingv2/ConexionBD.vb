@@ -3,8 +3,20 @@
 
 Module ConexionBD
 
-    Public cadena As String = "server=localhost;user=root;password=;database=prueba3;Allow Zero Datetime=True; Convert Zero Datetime=True; AllowUserVariables=True; AllowBatch=True;"
-    Public conexion As New MySqlConnection(cadena)
+    ' Los datos de conexión (servidor, base, usuario, contraseña) ya no van en el código:
+    ' se editan en Configuración > Base de datos y se guardan cifrados (ver ConfigConexion.vb).
+    Public conexion As New MySqlConnection(ConfigConexion.Cargar().CadenaConexion())
+
+    ''' <summary>Cambia la conexión global por una con los datos nuevos, sin reiniciar el programa.</summary>
+    Public Sub AplicarConfiguracion(cfg As ConfigConexion)
+        Dim anterior = conexion
+        conexion = New MySqlConnection(cfg.CadenaConexion())
+        Try
+            If anterior.State <> ConnectionState.Closed Then anterior.Close()
+            anterior.Dispose()
+        Catch
+        End Try
+    End Sub
 
     Public Sub Abrir()
         If conexion.State = ConnectionState.Closed Then conexion.Open()

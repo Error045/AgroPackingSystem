@@ -1,77 +1,95 @@
-﻿Imports MySql.Data.MySqlClient
+﻿Imports System.Globalization
+Imports MySql.Data.MySqlClient
 
 Public Class ucReproceso
 
-    ' Tablas en memoria para manejar el paso de datos entre grillas
+    Private Const ESTADO_PROCESO_ACTIVO As Integer = 2
+    Private Const ESTADO_CONTENEDOR_REPROCESO As Integer = EstadoEnReproceso
+    Private Const UBICACION_REPROCESO As Integer = 2
+    Private Const ESTADO_BIN_INICIAL As Integer = 1
+    Private Const ESTADO_DETALLE_ACTIVO As Integer = 1
+    Private Const TIPO_MOVIMIENTO_REPROCESO As Integer = 2
+
     Private dtOrigen As New DataTable()
     Private dtReprocesar As New DataTable()
+    Private cargandoCombos As Boolean = False
 
     Private Sub ucReproceso_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         ConfigurarTablas()
         CargarComboProcesos()
     End Sub
 
-    ' --- 1. CONFIGURACIÓN DE TABLAS Y GRILLAS ---
     Private Sub ConfigurarTablas()
-        ' Se añaden recepciones_id y kilos_brutos de forma interna para usarlos al registrar el historial y origen
-        Dim columnas As String() = {"id", "recepciones_id", "persona", "tipo", "producto", "variedad", "calibre", "kilos_brutos", "kilos_netos"}
-
-        For Each col In columnas
+        Dim columnasTexto As String() = {"id", "recepciones_id", "persona", "tipo", "producto", "variedad", "calibre"}
+        For Each col In columnasTexto
             dtOrigen.Columns.Add(col, GetType(String))
             dtReprocesar.Columns.Add(col, GetType(String))
         Next
 
-        ' Vinculamos a los DataGridView
+        For Each colKilos In {"kilos_brutos", "kilos_netos"}
+            dtOrigen.Columns.Add(colKilos, GetType(Decimal))
+            dtReprocesar.Columns.Add(colKilos, GetType(Decimal))
+        Next
+
         dgvOrigen.DataSource = dtOrigen
         dgvReprocesar.DataSource = dtReprocesar
 
-        dgvOrigen.AllowUserToAddRows = False
-        dgvOrigen.SelectionMode = DataGridViewSelectionMode.FullRowSelect
-        dgvReprocesar.AllowUserToAddRows = False
-        dgvReprocesar.SelectionMode = DataGridViewSelectionMode.FullRowSelect
-
-        ' Opcional: Ocultar columnas técnicas que el usuario no necesita ver en pantalla pero sí usar en código
-        If dgvOrigen.Columns("recepciones_id") IsNot Nothing Then dgvOrigen.Columns("recepciones_id").Visible = False
-        If dgvOrigen.Columns("kilos_brutos") IsNot Nothing Then dgvOrigen.Columns("kilos_brutos").Visible = False
-        If dgvReprocesar.Columns("recepciones_id") IsNot Nothing Then dgvReprocesar.Columns("recepciones_id").Visible = False
-        If dgvReprocesar.Columns("kilos_brutos") IsNot Nothing Then dgvReprocesar.Columns("kilos_brutos").Visible = False
+        ConfigurarGrid(dgvOrigen)
+        ConfigurarGrid(dgvReprocesar)
     End Sub
 
-    ' --- 2. CARGAR COMBOS Y GRILLA DE ORIGEN ---
+    Private Sub ConfigurarGrid(grid As DataGridView)
+        grid.AllowUserToAddRows = False
+        grid.AllowUserToDeleteRows = False
+        grid.ReadOnly = True
+        grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect
+
+        If grid.Columns("recepciones_id") IsNot Nothing Then grid.Columns("recepciones_id").Visible = False
+        If grid.Columns("kilos_brutos") IsNot Nothing Then grid.Columns("kilos_brutos").Visible = False
+    End Sub
+
     Private Sub CargarComboProcesos()
         Dim dtProcesos As New DataTable()
+        cargandoCombos = True
 
         Try
             ConexionBD.Abrir()
-            Dim query As String = "SELECT a.id, CONCAT(a.id, ' - ', tr.tipo, ': ', c.nombre, ' (', DATE_FORMAT(a.created_at, '%d-%m-%Y'), ')') AS nombre FROM procesos a " &
-                                  "INNER JOIN recepciones b ON a.recepciones_id = b.id " &
-                                  "INNER JOIN personas c ON b.personas_id = c.id " &
-                                  "INNER JOIN tipos_recepciones tr ON b.tipos_recepciones_id = tr.id " &
-                                  "WHERE estados_procesos_id = 2 AND b.tipos_recepciones_id NOT IN (3, 4, 8) ORDER BY a.recepciones_id DESC;"
+            Dim query As String =
+                "SELECT a.id, CONCAT(a.id, ' - ', tr.tipo, ': ', c.nombre, ' (', DATE_FORMAT(a.created_at, '%d-%m-%Y'), ')') AS nombre " &
+                "FROM procesos a " &
+                "INNER JOIN recepciones b ON a.recepciones_id = b.id " &
+                "INNER JOIN personas c ON b.personas_id = c.id " &
+                "INNER JOIN tipos_recepciones tr ON b.tipos_recepciones_id = tr.id " &
+                "WHERE a.estados_procesos_id = @estadoProceso " &
+                "ORDER BY a.recepciones_id DESC;"
 
             Using cmd As New MySqlCommand(query, ConexionBD.conexion)
+                cmd.Parameters.Add("@estadoProceso", MySqlDbType.Int32).Value = ESTADO_PROCESO_ACTIVO
                 Using da As New MySqlDataAdapter(cmd)
                     da.Fill(dtProcesos)
                 End Using
             End Using
+
+            cmbProceso.DisplayMember = "nombre"
+            cmbProceso.ValueMember = "id"
+            cmbProceso.DataSource = dtProcesos
+            cmbProceso.SelectedIndex = -1
         Catch ex As Exception
             MessageBox.Show("Error al cargar procesos: " & ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
         Finally
+            cargandoCombos = False
             ConexionBD.Cerrar()
         End Try
-
-        cmbProceso.DisplayMember = "nombre"
-        cmbProceso.ValueMember = "id"
-        cmbProceso.DataSource = dtProcesos
-        cmbProceso.SelectedIndex = -1
     End Sub
 
     Private Sub cmbProceso_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cmbProceso.SelectedIndexChanged
-        If cmbProceso.SelectedValue IsNot Nothing Then
-            Dim idProceso As Integer
-            If Integer.TryParse(cmbProceso.SelectedValue.ToString(), idProceso) Then
-                CargarBinesOrigen(idProceso)
-            End If
+        If cargandoCombos OrElse cmbProceso.SelectedValue Is Nothing OrElse TypeOf cmbProceso.SelectedValue Is DataRowView Then
+            Return
+        End If
+
+        Dim idProceso As Integer
+        If Integer.TryParse(cmbProceso.SelectedValue.ToString(), idProceso) Then
+            CargarBinesOrigen(idProceso)
         End If
     End Sub
 
@@ -81,21 +99,28 @@ Public Class ucReproceso
 
         Try
             ConexionBD.Abrir()
-            ' Se consultan también recepciones_id y kilos_brutos necesarios para el reproceso e historial
-            Dim query As String = "SELECT a.id, a.recepciones_id, g.nombre AS persona, tr.tipo AS tipo, e.nombre AS producto, f.nombre AS variedad, d.nombre AS calibre, a.kilos_brutos, a.kilos_netos AS kilos_netos FROM " &
-                                  " contenedores a " &
-                                  " INNER JOIN recepciones b ON a.recepciones_id = b.id " &
-                                  " INNER JOIN tipos_recepciones tr ON b.tipos_recepciones_id = tr.id " &
-                                  " INNER JOIN procesos_recepciones pr ON b.id = pr.recepciones_id " &
-                                  " INNER JOIN procesos c ON pr.procesos_id = c.id " &
-                                  " INNER JOIN calibres d ON a.calibres_id = d.id " &
-                                  " INNER JOIN productos e ON a.productos_id = e.id " &
-                                  " INNER JOIN variedades f ON a.variedades_id = f.id " &
-                                  " INNER JOIN personas g ON b.personas_id = g.id " &
-                                  " WHERE c.id = @idProceso AND c.estados_procesos_id = 2 AND d.estados_calibres_id = 1; "
+            Dim query As String =
+                "SELECT DISTINCT a.id, a.recepciones_id, g.nombre AS persona, tr.tipo AS tipo, " &
+                "e.nombre AS producto, f.nombre AS variedad, d.nombre AS calibre, " &
+                "a.kilos_brutos, a.kilos_netos " &
+                "FROM contenedores a " &
+                "INNER JOIN recepciones b ON a.recepciones_id = b.id " &
+                "INNER JOIN tipos_recepciones tr ON b.tipos_recepciones_id = tr.id " &
+                "INNER JOIN procesos_recepciones pr ON b.id = pr.recepciones_id " &
+                "INNER JOIN procesos c ON pr.procesos_id = c.id " &
+                "INNER JOIN calibres d ON a.calibres_id = d.id " &
+                "INNER JOIN productos e ON a.productos_id = e.id " &
+                "INNER JOIN variedades f ON a.variedades_id = f.id " &
+                "INNER JOIN personas g ON b.personas_id = g.id " &
+                "WHERE c.id = @idProceso " &
+                "AND c.estados_procesos_id = @estadoProceso " &
+                "AND d.estados_calibres_id = 1 " &
+                "AND a.estados_contenedores_id <> @estadoReproceso;"
 
             Using cmd As New MySqlCommand(query, ConexionBD.conexion)
-                cmd.Parameters.AddWithValue("@idProceso", idProceso)
+                cmd.Parameters.Add("@idProceso", MySqlDbType.Int32).Value = idProceso
+                cmd.Parameters.Add("@estadoProceso", MySqlDbType.Int32).Value = ESTADO_PROCESO_ACTIVO
+                cmd.Parameters.Add("@estadoReproceso", MySqlDbType.Int32).Value = ESTADO_CONTENEDOR_REPROCESO
                 Using da As New MySqlDataAdapter(cmd)
                     da.Fill(dtOrigen)
                 End Using
@@ -107,7 +132,6 @@ Public Class ucReproceso
         End Try
     End Sub
 
-    ' --- 3. MOVER CONTENEDORES ENTRE GRILLAS ---
     Private Sub btnAgregar_Click(sender As Object, e As EventArgs) Handles btnAgregar.Click
         MoverFilas(dgvOrigen, dtOrigen, dtReprocesar)
     End Sub
@@ -119,21 +143,30 @@ Public Class ucReproceso
     Private Sub MoverFilas(gridOrigen As DataGridView, tablaOrigen As DataTable, tablaDestino As DataTable)
         If gridOrigen.SelectedRows.Count = 0 Then Return
 
-        Dim filasAMover As New List(Of DataRowView)
+        Dim filasAMover As New List(Of DataRow)()
         For Each row As DataGridViewRow In gridOrigen.SelectedRows
-            filasAMover.Add(DirectCast(row.DataBoundItem, DataRowView))
+            Dim drv = TryCast(row.DataBoundItem, DataRowView)
+            If drv IsNot Nothing Then
+                filasAMover.Add(drv.Row)
+            End If
         Next
 
-        For Each drv In filasAMover
-            tablaDestino.ImportRow(drv.Row)
-            tablaOrigen.Rows.Remove(drv.Row)
+        For Each fila In filasAMover
+            If fila.RowState = DataRowState.Deleted OrElse fila.RowState = DataRowState.Detached Then Continue For
+
+            Dim idActual = fila("id")?.ToString()
+            Dim yaExiste = tablaDestino.AsEnumerable().Any(Function(r) r.RowState <> DataRowState.Deleted AndAlso r("id")?.ToString() = idActual)
+
+            If Not yaExiste Then
+                tablaDestino.ImportRow(fila)
+            End If
+            tablaOrigen.Rows.Remove(fila)
         Next
 
         tablaOrigen.AcceptChanges()
         tablaDestino.AcceptChanges()
     End Sub
 
-    ' --- 4. CREAR EL REPROCESO ---
     Private Sub btnCrearReProceso_Click(sender As Object, e As EventArgs) Handles btnCrearReProceso.Click
         If dtReprocesar.Rows.Count = 0 Then
             MessageBox.Show("No hay contenedores seleccionados para reprocesar.", "Advertencia", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -142,61 +175,81 @@ Public Class ucReproceso
 
         Dim binesProcesados As Integer = 0
         Dim procesoExitoso As Boolean = False
-        Dim idReprocesoGenerado As Integer = 0
+        Dim idReprocesoGenerado As Long = 0
 
         Try
             ConexionBD.Abrir()
 
             Using transaction As MySqlTransaction = ConexionBD.conexion.BeginTransaction()
                 Try
-                    ' 1. Insertar encabezado de reproceso y recuperar el ID generado automáticamente
-                    Dim sqlCabecera As String = "INSERT INTO reprocesos (fecha) VALUES (NOW()); SELECT LAST_INSERT_ID();"
+                    Dim sqlCabecera As String = "INSERT INTO reprocesos (fecha) VALUES (NOW());"
                     Using cmdCabecera As New MySqlCommand(sqlCabecera, ConexionBD.conexion, transaction)
-                        idReprocesoGenerado = Convert.ToInt32(cmdCabecera.ExecuteScalar())
+                        cmdCabecera.ExecuteNonQuery()
+                        idReprocesoGenerado = cmdCabecera.LastInsertedId
                     End Using
 
-                    ' 2. Definición de consultas individuales por cada bin (Apuntando directamente al ID del contenedor)
-                    Dim sqlDetalle As String = "INSERT INTO reprocesos_bines_origen (reprocesos_id, recepciones_id, contenedores_id, estados_bines_id, fecha, estado) VALUES (@reprocesos_id, @recepciones_id, @contenedores_id, 1 ,NOW(), 1);"    ' estados_bines_id : 1 (pendiente) debería cambiar a procesado con la app Flutter
-                    Dim sqlUpdateContenedor As String = "UPDATE contenedores SET estados_contenedores_id = 18, tipos_ubicaciones_id = 2 WHERE id = @contenedores_id;"
-                    Dim sqlHistorial As String = "INSERT INTO contenedores_historial (contenedores_id, tipos_movimientos_id, tipos_ubicaciones_id, estados_contenedores_id, kilos_brutos, kilos_netos) VALUES (@contenedores_id, 2, 2, 18, @kilos_brutos, @kilos_netos);"
+                    Dim sqlDetalle As String =
+                        "INSERT INTO reprocesos_bines_origen (reprocesos_id, recepciones_id, contenedores_id, estados_bines_id, fecha, estado) " &
+                        "VALUES (@reprocesos_id, @recepciones_id, @contenedores_id, @estadoBin, NOW(), @estadoDetalle);"
 
-                    ' 3. Recorrer cada contenedor seleccionado en la grilla de reprocesar
-                    For Each row As DataRow In dtReprocesar.Rows
-                        If row.RowState = DataRowState.Deleted Then Continue For
+                    Dim sqlUpdateContenedor As String =
+                        "UPDATE contenedores SET estados_contenedores_id = @estadoCont, tipos_ubicaciones_id = @ubicacion " &
+                        "WHERE id = @contenedores_id;"
 
-                        Dim contenedorId As Integer = Convert.ToInt32(row("id"))
-                        Dim recepcionId As Integer = Convert.ToInt32(row("recepciones_id"))
-                        Dim kilosBrutos As Decimal = Convert.ToDecimal(row("kilos_brutos"))
-                        Dim kilosNetos As Decimal = Convert.ToDecimal(row("kilos_netos"))
+                    Dim sqlHistorial As String =
+                        "INSERT INTO contenedores_historial (contenedores_id, tipos_movimientos_id, tipos_ubicaciones_id, estados_contenedores_id, kilos_brutos, kilos_netos) " &
+                        "VALUES (@contenedores_id, @tipoMov, @ubicacion, @estadoCont, @kilos_brutos, @kilos_netos);"
 
-                        ' A. Insertar relación en reprocesos_bines_origen
-                        Using cmdDetalle As New MySqlCommand(sqlDetalle, ConexionBD.conexion, transaction)
-                            cmdDetalle.Parameters.AddWithValue("@reprocesos_id", idReprocesoGenerado)
-                            cmdDetalle.Parameters.AddWithValue("@recepciones_id", recepcionId)
-                            cmdDetalle.Parameters.AddWithValue("@contenedores_id", contenedorId)
+                    Using cmdDetalle As New MySqlCommand(sqlDetalle, ConexionBD.conexion, transaction),
+                          cmdUpdate As New MySqlCommand(sqlUpdateContenedor, ConexionBD.conexion, transaction),
+                          cmdHistorial As New MySqlCommand(sqlHistorial, ConexionBD.conexion, transaction)
+
+                        Dim pRepId = cmdDetalle.Parameters.Add("@reprocesos_id", MySqlDbType.Int64)
+                        Dim pRecId = cmdDetalle.Parameters.Add("@recepciones_id", MySqlDbType.Int32)
+                        Dim pContDetId = cmdDetalle.Parameters.Add("@contenedores_id", MySqlDbType.Int32)
+                        cmdDetalle.Parameters.Add("@estadoBin", MySqlDbType.Int32).Value = ESTADO_BIN_INICIAL
+                        cmdDetalle.Parameters.Add("@estadoDetalle", MySqlDbType.Int32).Value = ESTADO_DETALLE_ACTIVO
+
+                        Dim pEstContUpd = cmdUpdate.Parameters.Add("@estadoCont", MySqlDbType.Int32)
+                        Dim pUbicUpd = cmdUpdate.Parameters.Add("@ubicacion", MySqlDbType.Int32)
+                        Dim pContUpdId = cmdUpdate.Parameters.Add("@contenedores_id", MySqlDbType.Int32)
+                        pEstContUpd.Value = ESTADO_CONTENEDOR_REPROCESO
+                        pUbicUpd.Value = UBICACION_REPROCESO
+
+                        Dim pContHistId = cmdHistorial.Parameters.Add("@contenedores_id", MySqlDbType.Int32)
+                        cmdHistorial.Parameters.Add("@tipoMov", MySqlDbType.Int32).Value = TIPO_MOVIMIENTO_REPROCESO
+                        cmdHistorial.Parameters.Add("@ubicacion", MySqlDbType.Int32).Value = UBICACION_REPROCESO
+                        cmdHistorial.Parameters.Add("@estadoCont", MySqlDbType.Int32).Value = ESTADO_CONTENEDOR_REPROCESO
+                        Dim pKilosBrutos = cmdHistorial.Parameters.Add("@kilos_brutos", MySqlDbType.Decimal)
+                        Dim pKilosNetos = cmdHistorial.Parameters.Add("@kilos_netos", MySqlDbType.Decimal)
+
+                        For Each row As DataRow In dtReprocesar.Rows
+                            If row.RowState = DataRowState.Deleted OrElse row.RowState = DataRowState.Detached Then Continue For
+
+                            Dim contenedorId As Integer = Convert.ToInt32(row("id"), CultureInfo.InvariantCulture)
+                            Dim recepcionId As Integer = Convert.ToInt32(row("recepciones_id"), CultureInfo.InvariantCulture)
+                            Dim kilosBrutos As Decimal = LeerDecimal(row, "kilos_brutos")
+                            Dim kilosNetos As Decimal = LeerDecimal(row, "kilos_netos")
+
+                            pRepId.Value = idReprocesoGenerado
+                            pRecId.Value = recepcionId
+                            pContDetId.Value = contenedorId
                             cmdDetalle.ExecuteNonQuery()
-                        End Using
 
-                        ' B. Actualizar estado y ubicación del contenedor directamente por su ID
-                        Using cmdUpdate As New MySqlCommand(sqlUpdateContenedor, ConexionBD.conexion, transaction)
-                            cmdUpdate.Parameters.AddWithValue("@contenedores_id", contenedorId)
+                            pContUpdId.Value = contenedorId
                             cmdUpdate.ExecuteNonQuery()
-                        End Using
 
-                        ' C. Registrar en historial de contenedores
-                        Using cmdHistorial As New MySqlCommand(sqlHistorial, ConexionBD.conexion, transaction)
-                            cmdHistorial.Parameters.AddWithValue("@contenedores_id", contenedorId)
-                            cmdHistorial.Parameters.AddWithValue("@kilos_brutos", kilosBrutos)
-                            cmdHistorial.Parameters.AddWithValue("@kilos_netos", kilosNetos)
+                            pContHistId.Value = contenedorId
+                            pKilosBrutos.Value = kilosBrutos
+                            pKilosNetos.Value = kilosNetos
                             cmdHistorial.ExecuteNonQuery()
-                        End Using
 
-                        binesProcesados += 1
-                    Next
+                            binesProcesados += 1
+                        Next
+                    End Using
 
                     transaction.Commit()
                     procesoExitoso = True
-
                 Catch exSql As Exception
                     transaction.Rollback()
                     Throw New Exception("Error durante la transacción de bines. No se guardó ningún cambio. Detalle: " & exSql.Message)
@@ -209,13 +262,12 @@ Public Class ucReproceso
             ConexionBD.Cerrar()
         End Try
 
-        ' 4. RECARGA Y MENSAJE POST-PROCESO
         If procesoExitoso Then
             MessageBox.Show("Se han pasado a reproceso " & binesProcesados & " bines correctamente." & vbCrLf &
                             "ID de Reproceso Generado: " & idReprocesoGenerado, "Proceso Exitoso", MessageBoxButtons.OK, MessageBoxIcon.Information)
 
             dtReprocesar.Clear()
-            If cmbProceso.SelectedValue IsNot Nothing Then
+            If cmbProceso.SelectedValue IsNot Nothing AndAlso TypeOf cmbProceso.SelectedValue IsNot DataRowView Then
                 Dim idProceso As Integer
                 If Integer.TryParse(cmbProceso.SelectedValue.ToString(), idProceso) Then
                     CargarBinesOrigen(idProceso)
@@ -223,5 +275,12 @@ Public Class ucReproceso
             End If
         End If
     End Sub
+
+    Private Function LeerDecimal(row As DataRow, nombreColumna As String) As Decimal
+        If row Is Nothing OrElse Not row.Table.Columns.Contains(nombreColumna) OrElse row.IsNull(nombreColumna) Then
+            Return 0D
+        End If
+        Return Convert.ToDecimal(row(nombreColumna), CultureInfo.InvariantCulture)
+    End Function
 
 End Class

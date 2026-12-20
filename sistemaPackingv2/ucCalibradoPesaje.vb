@@ -122,6 +122,7 @@ Public Class ucCalibradoPesaje
             ' 🟢 CORRECCIÓN: Agregamos Producto, Variedad y Calibre desde datosOriginales
             Dim info As New Dictionary(Of String, String) From {
                 {"ID_CAL", datosOriginales("ID_CAL")},
+                {"Proceso", datosOriginales("Proceso")},
                 {"Producto", datosOriginales("Producto")},
                 {"Variedad", datosOriginales("Variedad")},
                 {"Calibre", datosOriginales("Calibre")},

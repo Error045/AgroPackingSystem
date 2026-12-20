@@ -419,16 +419,14 @@ Public Class ucProcesoCalibrado
 
     Private Sub DisenoTicketQR_Grande(e As PrintPageEventArgs, datos As Dictionary(Of String, String))
         Dim anchoPapel As Integer = 394
-        Dim x As Integer = 20
-        Dim y As Integer = 8 ' Posición superior máxima
+        Dim x As Integer = 12
+        Dim y As Integer = 6
 
-        ' Fuentes ajustadas con Calibre en tamaño ultra gigante (110pt)
-        Using fTitulo As New Font("Arial", 11, FontStyle.Bold),
-              fCalibreGrande As New Font("Arial", 110, FontStyle.Bold), ' Calibre ultra gigante
-              fMedium As New Font("Arial", 24, FontStyle.Bold),        ' Fecha y Responsable
-              fDatosLabel As New Font("Arial", 9, FontStyle.Bold),
-              fDatosValor As New Font("Arial", 9),
-              fTimestamp As New Font("Arial", 8, FontStyle.Italic)
+        Using fTitulo As New Font("Arial", 9, FontStyle.Bold),
+              fCalibreGrande As New Font("Arial", 96, FontStyle.Bold),
+              fDestacado As New Font("Arial", 46, FontStyle.Bold),
+              fCodigoDestacado As New Font("Arial", 15, FontStyle.Bold),
+              fPieActual As New Font("Arial", 9, FontStyle.Bold)
 
             Dim codigoBin As String = datos("codigo")
 
@@ -439,12 +437,12 @@ Public Class ucProcesoCalibrado
             Try
                 Dim imgLogo As Image = My.Resources.logo
                 If imgLogo IsNot Nothing Then
-                    Dim anchoImg As Integer = 140
-                    Dim altoImg As Integer = 42
-                    Dim xImg As Single = (anchoPapel - anchoImg) / 2
+                    Dim anchoImg As Integer = 115
+                    Dim altoImg As Integer = 28
+                    Dim xImg As Single = (anchoPapel - anchoImg) / 2.0F
 
                     e.Graphics.DrawImage(imgLogo, xImg, CSng(y), CSng(anchoImg), CSng(altoImg))
-                    y += altoImg + 4
+                    y += altoImg + 2
                     imagenCargada = True
                 End If
             Catch
@@ -454,87 +452,83 @@ Public Class ucProcesoCalibrado
             If Not imagenCargada Then
                 Dim titulo As String = "PALTAS EL CHEJO"
                 Dim tamTitulo = e.Graphics.MeasureString(titulo, fTitulo)
-                Dim xTitulo As Single = (anchoPapel - tamTitulo.Width) / 2
+                Dim xTitulo As Single = (anchoPapel - tamTitulo.Width) / 2.0F
                 e.Graphics.DrawString(titulo, fTitulo, Brushes.Black, xTitulo, CSng(y))
-                y += CInt(tamTitulo.Height) + 4
+                y += CInt(tamTitulo.Height) + 2
             End If
 
             e.Graphics.DrawLine(Pens.Black, x, y, anchoPapel - x, y)
-            y += 4
+            y += 2
 
             ' -----------------------------------------------------------------
-            ' 2. CALIBRE ULTRA GIGANTE (110pt)
+            ' 2. NOMBRE CALIBRE GRANDE
             ' -----------------------------------------------------------------
             Dim nombreCalibre As String = datos("calibre")
-
             Dim tamCalNum = e.Graphics.MeasureString(nombreCalibre, fCalibreGrande)
-            e.Graphics.DrawString(nombreCalibre, fCalibreGrande, Brushes.Black, (anchoPapel - tamCalNum.Width) / 2, CSng(y))
-            y += CInt(tamCalNum.Height) + 2
+            e.Graphics.DrawString(nombreCalibre, fCalibreGrande, Brushes.Black, (anchoPapel - tamCalNum.Width) / 2.0F, CSng(y))
+            y += CInt(tamCalNum.Height) - 8
 
             ' -----------------------------------------------------------------
-            ' 3. FECHA Y PERSONA (DESTACADOS)
+            ' 3. FECHA DE RECEPCIÓN (MISMO TAMAÑO QUE NOMBRE, SIN ETIQUETA)
             ' -----------------------------------------------------------------
-            Dim textoFecha As String = $"FECHA: {datos("fecha")}"
-            Dim tamFecha = e.Graphics.MeasureString(textoFecha, fMedium)
-            e.Graphics.DrawString(textoFecha, fMedium, Brushes.Black, (anchoPapel - tamFecha.Width) / 2, CSng(y))
-            y += CInt(tamFecha.Height) + 2
+            Dim textoFechaRecepcion As String = datos("fecha")
+            Dim tamFecha = e.Graphics.MeasureString(textoFechaRecepcion, fDestacado)
+            e.Graphics.DrawString(textoFechaRecepcion, fDestacado, Brushes.Black, (anchoPapel - tamFecha.Width) / 2.0F, CSng(y))
+            y += CInt(tamFecha.Height)
 
-            Dim nombrePersona As String = datos("productor")
+            ' -----------------------------------------------------------------
+            ' 4. NOMBRE PERSONA (MISMO TAMAÑO QUE FECHA, SIN ETIQUETA)
+            ' -----------------------------------------------------------------
+            Dim nombrePersona As String = datos("productor").Trim()
             If Not String.IsNullOrEmpty(nombrePersona) Then
-                Dim textoPersona As String = $"RESP: {nombrePersona}"
-                Dim tamPersona = e.Graphics.MeasureString(textoPersona, fMedium)
-                e.Graphics.DrawString(textoPersona, fMedium, Brushes.Black, (anchoPapel - tamPersona.Width) / 2, CSng(y))
-                y += CInt(tamPersona.Height) + 8
+                Dim anchoMaxTexto As Single = anchoPapel - (x * 2)
+                Dim tamanoFuente As Single = fDestacado.Size
+
+                Using fPrueba As New Font(fDestacado.FontFamily, tamanoFuente, FontStyle.Bold)
+                    Dim medida = e.Graphics.MeasureString(nombrePersona, fPrueba)
+                    If medida.Width > anchoMaxTexto Then
+                        tamanoFuente = Math.Max(28.0F, tamanoFuente * (anchoMaxTexto / medida.Width))
+                    End If
+                End Using
+
+                Using fNombreMismoTamano As New Font(fDestacado.FontFamily, tamanoFuente, FontStyle.Bold)
+                    Dim tamPersona = e.Graphics.MeasureString(nombrePersona, fNombreMismoTamano)
+                    e.Graphics.DrawString(nombrePersona, fNombreMismoTamano, Brushes.Black, (anchoPapel - tamPersona.Width) / 2.0F, CSng(y))
+                    y += CInt(tamPersona.Height) + 4
+                End Using
             Else
-                y += 6
+                y += 4
             End If
 
             e.Graphics.DrawLine(Pens.Black, x, y, anchoPapel - x, y)
-            y += 8
-
-            ' -----------------------------------------------------------------
-            ' 4. DATOS NORMALES EN PEQUEÑO
-            ' -----------------------------------------------------------------
-            Dim lineasDatos As New Dictionary(Of String, String) From {
-                {"Código ID:", codigoBin},
-                {"Recepción:", datos("recepcion")},
-                {"Tipo:", datos("tipo")},
-                {"Proceso:", datos("proceso")},
-                {"Producto:", datos("producto")},
-                {"Variedad:", datos("variedad")},
-                {"N° Calibre:", datos("numero")}
-            }
-
-            Dim posXValor As Integer = 120
-            For Each item In lineasDatos
-                e.Graphics.DrawString(item.Key, fDatosLabel, Brushes.Black, x, CSng(y))
-                e.Graphics.DrawString(item.Value, fDatosValor, Brushes.Black, posXValor, CSng(y))
-                y += 17
-            Next
-
             y += 6
 
             ' -----------------------------------------------------------------
-            ' 5. CÓDIGO DE BARRAS INFERIOR
+            ' 5. CÓDIGO DE BARRAS Y CÓDIGO ID
             ' -----------------------------------------------------------------
             Using bmpBarcode As Bitmap = GenerarImagenBarcode(codigoBin)
                 If bmpBarcode IsNot Nothing Then
                     Dim anchoBarcode As Integer = anchoPapel - (x * 2)
-                    Dim altoBarcode As Integer = 55
+                    Dim altoBarcode As Integer = 46
                     e.Graphics.DrawImage(bmpBarcode, x, y, anchoBarcode, altoBarcode)
-                    y += altoBarcode + 6
+                    y += altoBarcode + 3
                 End If
             End Using
 
+            Dim textoCodigo As String = $"Código: {codigoBin}"
+            Dim tamCodigo = e.Graphics.MeasureString(textoCodigo, fCodigoDestacado)
+            e.Graphics.DrawString(textoCodigo, fCodigoDestacado, Brushes.Black, (anchoPapel - tamCodigo.Width) / 2.0F, CSng(y))
+            y += CInt(tamCodigo.Height) + 4
+
             ' -----------------------------------------------------------------
-            ' 6. TIMBRE DE FECHA DE REGISTRO
+            ' 6. FECHA Y HORA ACTUAL EN LA PARTE INFERIOR
             ' -----------------------------------------------------------------
             e.Graphics.DrawLine(Pens.Gray, x, y, anchoPapel - x, y)
             y += 3
 
-            Dim textoTimbre As String = $"REGISTRO: {datos("fecha")} {datos("hora")}"
-            Dim tamTimbre = e.Graphics.MeasureString(textoTimbre, fTimestamp)
-            e.Graphics.DrawString(textoTimbre, fTimestamp, Brushes.Black, (anchoPapel - tamTimbre.Width) / 2, CSng(y))
+            Dim textoFechaHoraActual As String = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss")
+            Dim tamPie = e.Graphics.MeasureString(textoFechaHoraActual, fPieActual)
+            e.Graphics.DrawString(textoFechaHoraActual, fPieActual, Brushes.Black, (anchoPapel - tamPie.Width) / 2.0F, CSng(y))
 
         End Using
     End Sub
@@ -550,46 +544,41 @@ Public Class ucProcesoCalibrado
                 "    h.nombre AS productor, " &
                 "    b.nombre AS producto, " &
                 "    c.nombre AS variedad, " &
-                "    a.kilos_brutos AS bruto, " &
-                "    a.kilos_netos AS neto, " &
-                "    a.ciclo AS ciclo, " &
-                "    g.prefijo AS prefijo, " &
                 "    i.nombre AS calibre, " &
                 "    i.numero AS numero, " &
-                "    a.estados_contenedores_id AS estados_contenedores_id, " &
-                "    a.fecha_registro AS fecha, " &
-                "    a.hora_registro AS hora, " &
-                "    f.nombre AS estado " &
+                "    e.fecha  AS fecha_recepcion " &
                 "FROM contenedores a " &
                 "JOIN productos b ON a.productos_id = b.id " &
                 "JOIN variedades c ON a.variedades_id = c.id " &
                 "JOIN recepciones e ON a.recepciones_id = e.id " &
-                "JOIN estados_contenedores f ON a.estados_contenedores_id = f.id " &
-                "LEFT JOIN fases_sistema g ON f.fases_sistema_id = g.id " &
                 "JOIN personas h ON e.personas_id = h.id " &
                 "JOIN calibres i ON a.calibres_id = i.id " &
                 "JOIN tipos_recepciones j ON e.tipos_recepciones_id = j.id " &
-                "JOIN procesos_recepciones pr ON e.id = pr.recepciones_id " &
+                "LEFT JOIN procesos_recepciones pr ON e.id = pr.recepciones_id " &
                 "LEFT JOIN procesos k ON pr.procesos_id = k.id " &
                 "WHERE a.id = @id " &
-                "ORDER BY a.id DESC"
+                "LIMIT 1;"
 
             Dim dtTicket As DataTable = ObtenerDatos(sqlVista, {New MySqlParameter("@id", idContenedor)})
 
             If dtTicket.Rows.Count > 0 Then
                 Dim fila As DataRow = dtTicket.Rows(0)
+                Dim fechaRecepcionTexto As String = DateTime.Now.ToString("dd/MM/yyyy")
+                If Not IsDBNull(fila("fecha_recepcion")) Then
+                    fechaRecepcionTexto = Convert.ToDateTime(fila("fecha_recepcion")).ToString("dd/MM/yyyy")
+                End If
+
                 Dim datosTicket As New Dictionary(Of String, String) From {
                     {"codigo", fila("codigo").ToString()},
                     {"recepcion", fila("recepcion").ToString()},
                     {"tipo", fila("tipo").ToString()},
-                    {"proceso", fila("proceso").ToString()},
+                    {"proceso", If(IsDBNull(fila("proceso")), "", fila("proceso").ToString())},
                     {"productor", fila("productor").ToString()},
                     {"producto", fila("producto").ToString()},
                     {"variedad", fila("variedad").ToString()},
                     {"calibre", fila("calibre").ToString()},
                     {"numero", fila("numero").ToString()},
-                    {"fecha", If(IsDBNull(fila("fecha")), DateTime.Now.ToString("dd/MM/yyyy"), Convert.ToDateTime(fila("fecha")).ToString("dd/MM/yyyy"))},
-                    {"hora", fila("hora").ToString()}
+                    {"fecha", fechaRecepcionTexto}
                 }
 
                 Dim pd As New PrintDocument()

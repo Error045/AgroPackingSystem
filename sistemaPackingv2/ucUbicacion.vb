@@ -24,16 +24,10 @@ Public Class ucUbicacion
     Private Sub CargarUbicaciones()
         Try
             Dim sql As String =
-                "SELECT u.id, CONCAT(u.nombre, ' (Disp: ', (u.capacidad - IFNULL(c.Ocupados, 0)), ')') AS DisplayName " &
+                "SELECT u.id, " & OcupacionUbicaciones.ColumnaNombre("u", "c") & " AS DisplayName " &
                 "FROM tipos_ubicaciones u " &
-                "LEFT JOIN (" &
-                "   SELECT a.tipos_ubicaciones_id, COUNT(a.id) as Ocupados " &
-                "   FROM contenedores a " &
-                "JOIN tipos_ubicaciones tu ON a.tipos_ubicaciones_id = tu.id " &
-                "   WHERE tu.estado = 1  AND tu.id <> 1 " &
-                "   GROUP BY a.tipos_ubicaciones_id" &
-                ") c ON u.id = c.tipos_ubicaciones_id " &
-                "WHERE u.estado = 1  AND u.id <> 1"
+                "LEFT JOIN " & OcupacionUbicaciones.SubconsultaOcupados() & " c ON u.id = c.tipos_ubicaciones_id " &
+                "WHERE u.estado = 1 AND u.funciones_id IN (5, 7)" ' Solo cámaras (frío y maduración): no patios, Basurero ni Salida
 
             dtUbicaciones = ObtenerDatos(sql) ' Asumo que tienes esta función global
 
@@ -85,6 +79,11 @@ Public Class ucUbicacion
         colTipoCont.Visible = False
         dgvResumen.Columns.Add(colTipoCont)
 
+        Dim colProceso As New DataGridViewTextBoxColumn()
+        colProceso.Name = "idProceso"
+        colProceso.Visible = False
+        dgvResumen.Columns.Add(colProceso)
+
         Dim colUbicacion As New DataGridViewComboBoxColumn()
         colUbicacion.Name = "colUbicacion"
         colUbicacion.HeaderText = "Cámara Destino"
@@ -125,6 +124,7 @@ Public Class ucUbicacion
 
             Dim idContenedor As String = item("idTipoCont")
             row.Cells("idTipoCont").Value = idContenedor
+            row.Cells("idProceso").Value = If(item.ContainsKey("Proceso"), item("Proceso"), "0")
             row.Cells("NombreContenedor").Value = ObtenerNombreContenedor(idContenedor)
         Next
     End Sub
@@ -146,13 +146,16 @@ Public Class ucUbicacion
             End If
         Next
 
+        ' Cámara llena: se avisa y el operario decide (ver OcupacionUbicaciones.vb)
+        If Not OcupacionUbicaciones.ConfirmarCapacidad(OcupacionUbicaciones.ContarPorUbicacion(dgvResumen, "colUbicacion")) Then Return
+
         Dim idUsuario As Integer = 1
         Dim idFaseSistema As Integer = 4
 
         Dim sqlQuery As String =
             "UPDATE contenedores SET " &
             "   tipos_contenedores_id = @cont, kilos_brutos = @bruto, kilos_netos = @neto, " &
-            "   tipos_ubicaciones_id = @ubicacionId, estados_contenedores_id = 6, ciclo = @ciclo, " &
+            "   tipos_ubicaciones_id = @ubicacionId, estados_contenedores_id = 6, ciclo = @ciclo, procesos_id = @proc, " &
             "   fecha_registro = NOW(), users_id_registro = @userId, updated_at = NOW() " &
             "WHERE id = @id; " &
             "INSERT INTO contenedores_historial (tipos_movimientos_id, tipos_contenedores_id, contenedores_id, tipos_ubicaciones_id, estados_contenedores_id, kilos_brutos, kilos_netos, ciclo, fecha_movimiento, users_id) " &
@@ -191,6 +194,7 @@ Public Class ucUbicacion
                 cmd.Parameters.Add("@ciclo", MySqlDbType.Int32)
                 cmd.Parameters.Add("@userId", MySqlDbType.Int32)
                 cmd.Parameters.Add("@id", MySqlDbType.Int32)
+                cmd.Parameters.Add("@proc", MySqlDbType.Int32)
 
                 For Each row As DataGridViewRow In dgvResumen.Rows
                     cmd.Parameters("@cont").Value = row.Cells("idTipoCont").Value
@@ -201,9 +205,21 @@ Public Class ucUbicacion
                     cmd.Parameters("@userId").Value = idUsuario
                     cmd.Parameters("@id").Value = row.Cells("ID_CAL").Value
 
+                    Dim idProc As Integer = 0
+                    Integer.TryParse(Convert.ToString(row.Cells("idProceso").Value), idProc)
+                    cmd.Parameters("@proc").Value = If(idProc > 0, CObj(idProc), CObj(DBNull.Value))
+
                     cmd.ExecuteNonQuery()
                 Next
             End Using
+
+            For Each row As DataGridViewRow In dgvResumen.Rows
+                Dim idProc As Integer = 0
+                Integer.TryParse(Convert.ToString(row.Cells("idProceso").Value), idProc)
+                RepositorioBins.CrearComposicionBinNuevo(Convert.ToInt32(row.Cells("ID_CAL").Value),
+                                                         idProc, Convert.ToDecimal(row.Cells("Neto").Value),
+                                                         transaccion)
+            Next
 
             transaccion.Commit()
             MessageBox.Show("Los contenedores fueron ubicados correctamente. Procediendo a imprimir tickets...", "Proceso Terminado", MessageBoxButtons.OK, MessageBoxIcon.Information)
@@ -477,4 +493,4 @@ Public Class ucUbicacion
 
 
 
-End Class
+End Class
