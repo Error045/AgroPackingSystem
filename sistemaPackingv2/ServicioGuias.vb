@@ -55,6 +55,23 @@ Public Class ServicioGuias
                      "WHERE g.estado = 'BORRADOR' ORDER BY g.id DESC")
     End Function
 
+    ' Id del borrador en que está el bin (0 si no está en ningún borrador)
+    Public Shared Function BorradorDeBin(binId As Integer) As Integer
+        Dim dt = Tabla("SELECT g.id FROM guias_despacho_bins b JOIN guias_despacho g ON g.id = b.guias_despacho_id " &
+                       "WHERE b.contenedores_id = @b AND g.estado = 'BORRADOR' LIMIT 1",
+                       New MySqlParameter("@b", binId))
+        Return If(dt.Rows.Count = 0, 0, Convert.ToInt32(dt.Rows(0)(0)))
+    End Function
+
+    ' Cantidad de bins y kilos netos actuales de un borrador
+    Public Shared Function TotalesBorrador(guiaId As Integer, ByRef kilos As Decimal) As Integer
+        Dim dt = Tabla("SELECT COUNT(*) AS n, COALESCE(SUM(c.kilos_netos), 0) AS kg " &
+                       "FROM guias_despacho_bins b JOIN contenedores c ON c.id = b.contenedores_id " &
+                       "WHERE b.guias_despacho_id = @g", New MySqlParameter("@g", guiaId))
+        kilos = Convert.ToDecimal(dt.Rows(0)("kg"))
+        Return Convert.ToInt32(dt.Rows(0)("n"))
+    End Function
+
     ' Devuelve el id de la guía con ese número (0 si no existe)
     Public Shared Function BuscarGuiaPorNumero(numero As Integer) As Integer
         Dim dt = Tabla("SELECT id FROM guias_despacho WHERE numero = @n LIMIT 1",
@@ -248,6 +265,20 @@ Public Class ServicioGuias
         Return 0
     End Function
 
+    ' Ubicación "Salida" (la ubicación activa con funciones_id = FuncionSalida)
+    Private Shared Function ObtenerUbicacionSalida(trx As MySqlTransaction) As Integer
+        Using cmd As New MySqlCommand(
+            "SELECT id FROM tipos_ubicaciones WHERE funciones_id = @f AND estado = 1 ORDER BY id LIMIT 1",
+            ConexionBD.conexion, trx)
+            cmd.Parameters.AddWithValue("@f", FuncionSalida)
+            Dim r = cmd.ExecuteScalar()
+            If r Is Nothing OrElse IsDBNull(r) Then
+                Throw New Exception("No hay una ubicación 'Salida' activa (tipos_ubicaciones con funciones_id = " & FuncionSalida & ").")
+            End If
+            Return Convert.ToInt32(r)
+        End Using
+    End Function
+
     ' =================================================================
     ' REGLAS
     ' =================================================================
@@ -397,6 +428,9 @@ Public Class ServicioGuias
                 numero = Convert.ToInt32(cmd.ExecuteScalar())
             End Using
 
+            ' Ubicación "Salida" (funciones_id = 8): adonde van los bins despachados
+            Dim ubicacionSalida = ObtenerUbicacionSalida(trx)
+
             For Each bin In bines
                 Dim precioId As Integer = 0
                 Dim precio = ObtenerPrecio(bin.Id, trx, precioId)
@@ -412,12 +446,14 @@ Public Class ServicioGuias
 
                 ' Foto del bin al salir
                 Using cmd As New MySqlCommand(
-                    "UPDATE guias_despacho_bins SET kilos_brutos=@b, tara=@t, kilos_netos=@n, estado_anterior_id=@ea " &
+                    "UPDATE guias_despacho_bins SET kilos_brutos=@b, tara=@t, kilos_netos=@n, estado_anterior_id=@ea, " &
+                    "ubicacion_anterior_id=@ua " &
                     "WHERE guias_despacho_id=@g AND contenedores_id=@c", ConexionBD.conexion, trx)
                     cmd.Parameters.AddWithValue("@b", bin.Bruto)
                     cmd.Parameters.AddWithValue("@t", bin.Tara)
                     cmd.Parameters.AddWithValue("@n", bin.Neto)
-                    cmd.Parameters.AddWithValue("@ea", bin.EstadoId)   ' estado antes de salir (para poder anular)
+                    cmd.Parameters.AddWithValue("@ea", bin.EstadoId)      ' estado antes de salir (para poder anular)
+                    cmd.Parameters.AddWithValue("@ua", bin.UbicacionId)   ' cámara donde estaba (para poder anular)
                     cmd.Parameters.AddWithValue("@g", guiaId)
                     cmd.Parameters.AddWithValue("@c", bin.Id)
                     cmd.ExecuteNonQuery()
@@ -450,15 +486,18 @@ Public Class ServicioGuias
                     End Using
                 Next
 
-                ' Baja del inventario (los kilos del bin se conservan como histórico)
+                ' Baja del inventario: pasa a la ubicación Salida con estado 17
+                ' (los kilos del bin se conservan como histórico)
                 Using cmd As New MySqlCommand(
-                    "UPDATE contenedores SET estados_contenedores_id = @e, estado = 0 WHERE id = @id",
+                    "UPDATE contenedores SET estados_contenedores_id = @e, tipos_ubicaciones_id = @u, estado = 0 WHERE id = @id",
                     ConexionBD.conexion, trx)
                     cmd.Parameters.AddWithValue("@e", EstadoDespachado)
+                    cmd.Parameters.AddWithValue("@u", ubicacionSalida)
                     cmd.Parameters.AddWithValue("@id", bin.Id)
                     cmd.ExecuteNonQuery()
                 End Using
                 bin.EstadoId = EstadoDespachado
+                bin.UbicacionId = ubicacionSalida
                 RepositorioBins.InsertarHistorial(bin, CInt(TipoMov.SalidaPacking), -bin.Neto, idUsuario, trx)
             Next
 
@@ -501,25 +540,33 @@ Public Class ServicioGuias
                     If bin.EstadoId <> EstadoDespachado Then
                         Throw New Exception($"El bin {bin.Id} ya no figura como despachado.")
                     End If
-                    ' Se restituye el estado que tenía antes de salir (frío, maduración, etc.).
-                    ' Si la guía es antigua y no lo guardó, se usa EstadoConFruta.
+                    ' Se restituyen el estado y la ubicación que tenía antes de salir
+                    ' (frío, maduración, etc.). Si la guía es antigua y no los guardó:
+                    ' estado = EstadoConFruta y la ubicación se deja como está.
                     Dim estadoRestituir As Integer = EstadoConFruta
+                    Dim ubicacionRestituir As Integer = bin.UbicacionId
                     Using cmd As New MySqlCommand(
-                        "SELECT estado_anterior_id FROM guias_despacho_bins " &
+                        "SELECT estado_anterior_id, ubicacion_anterior_id FROM guias_despacho_bins " &
                         "WHERE guias_despacho_id = @g AND contenedores_id = @c", ConexionBD.conexion, trx)
                         cmd.Parameters.AddWithValue("@g", guiaId)
                         cmd.Parameters.AddWithValue("@c", bin.Id)
-                        Dim r = cmd.ExecuteScalar()
-                        If r IsNot Nothing AndAlso Not IsDBNull(r) Then estadoRestituir = Convert.ToInt32(r)
+                        Using rd = cmd.ExecuteReader()
+                            If rd.Read() Then
+                                If Not IsDBNull(rd("estado_anterior_id")) Then estadoRestituir = Convert.ToInt32(rd("estado_anterior_id"))
+                                If Not IsDBNull(rd("ubicacion_anterior_id")) Then ubicacionRestituir = Convert.ToInt32(rd("ubicacion_anterior_id"))
+                            End If
+                        End Using
                     End Using
                     Using cmd As New MySqlCommand(
-                        "UPDATE contenedores SET estado = 1, estados_contenedores_id = @e WHERE id = @id",
+                        "UPDATE contenedores SET estado = 1, estados_contenedores_id = @e, tipos_ubicaciones_id = @u WHERE id = @id",
                         ConexionBD.conexion, trx)
                         cmd.Parameters.AddWithValue("@e", estadoRestituir)
+                        cmd.Parameters.AddWithValue("@u", ubicacionRestituir)
                         cmd.Parameters.AddWithValue("@id", bin.Id)
                         cmd.ExecuteNonQuery()
                     End Using
                     bin.EstadoId = estadoRestituir
+                    bin.UbicacionId = ubicacionRestituir
                     RepositorioBins.InsertarHistorial(bin, CInt(TipoMov.ReingresoAnulacion), bin.Neto, idUsuario, trx)
                 Next
             End If

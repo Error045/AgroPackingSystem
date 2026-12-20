@@ -1,4 +1,4 @@
-Imports MySql.Data.MySqlClient
+﻿Imports MySql.Data.MySqlClient
 Imports System.Linq
 
 ' =====================================================================
@@ -49,6 +49,7 @@ Public Class ServicioMovimientos
 
             Dim bin = RepositorioBins.LeerBin(idBin, trx)
             If Not bin.Activo Then Throw New Exception("El bin está inactivo.")
+            If bin.EstadoId = EstadoDespachado Then Throw New Exception("El bin figura como despachado (Salida de Packing).")
 
             Dim netoAnterior = bin.Neto
             If netoAnterior <= 0 Then
@@ -223,8 +224,19 @@ Public Class ServicioMovimientos
     End Sub
 
     ' ==================================================================
-    ' 4. CAMBIAR UBICACIÓN (movimiento 3 = Traslado Interno, no altera kilos)
+    ' 4. CAMBIAR UBICACIÓN. El estado del bin acompaña a la ubicación:
+    '      cámara de frío -> 6, maduración -> 14, Salida -> 17 (Salida de Packing).
+    '    Movimiento 3 = Traslado Interno; a la Salida, movimiento 15 = Salida de Packing.
     ' ==================================================================
+    Public Shared Function EstadoParaUbicacion(funcionUbicacion As Integer, estadoActual As Integer) As Integer
+        Select Case funcionUbicacion
+            Case FuncionCamaraFrio : Return EstadoCamaraFrio
+            Case FuncionCamaraMaduracion : Return EstadoCamaraMaduracion
+            Case FuncionSalida : Return EstadoDespachado
+            Case Else : Return estadoActual   ' patios, basurero: se mantiene
+        End Select
+    End Function
+
     Public Shared Sub CambiarUbicacion(idBin As Integer, idUbicacion As Integer, idUsuario As Integer)
         Dim trx As MySqlTransaction = Nothing
         Try
@@ -233,41 +245,42 @@ Public Class ServicioMovimientos
 
             Dim bin = RepositorioBins.LeerBin(idBin, trx)
             If Not bin.Activo Then Throw New Exception("El bin está inactivo.")
+            If bin.EstadoId = EstadoDespachado Then Throw New Exception("El bin figura como despachado (Salida de Packing).")
             If bin.UbicacionId = idUbicacion Then Throw New Exception("El bin ya está en esa ubicación.")
 
-            ' Capacidad de la cámara destino
-            Dim capacidad As Integer = 0
+            ' La ubicación debe existir y estar activa.
+            ' El espacio NO se bloquea aquí: la pantalla avisa antes si la cámara
+            ' está llena y el operario decide (ver OcupacionUbicaciones.vb).
+            Dim funcion As Integer
             Using cmd As New MySqlCommand(
-                "SELECT capacidad FROM tipos_ubicaciones WHERE id = @u AND estado = 1 FOR UPDATE",
+                "SELECT funciones_id FROM tipos_ubicaciones WHERE id = @u AND estado = 1",
                 ConexionBD.conexion, trx)
                 cmd.Parameters.AddWithValue("@u", idUbicacion)
                 Dim r = cmd.ExecuteScalar()
                 If r Is Nothing OrElse IsDBNull(r) Then Throw New Exception("La ubicación no existe o está inactiva.")
-                capacidad = Convert.ToInt32(r)
+                funcion = Convert.ToInt32(r)
             End Using
 
-            Dim ocupados As Integer = 0
-            Using cmd As New MySqlCommand(
-                "SELECT COUNT(*) FROM contenedores " &
-                "WHERE tipos_ubicaciones_id = @u AND estado = 1 AND kilos_netos > 0 AND id <> @id",
-                ConexionBD.conexion, trx)
-                cmd.Parameters.AddWithValue("@u", idUbicacion)
-                cmd.Parameters.AddWithValue("@id", idBin)
-                ocupados = Convert.ToInt32(cmd.ExecuteScalar())
-            End Using
-            If ocupados >= capacidad Then Throw New Exception("La cámara seleccionada no tiene espacio disponible.")
+            Dim nuevoEstado = EstadoParaUbicacion(funcion, bin.EstadoId)
 
             ' TODO: px/py/pz (posición dentro de la cámara) se dejan como están.
             ' Decide si al cambiar de cámara deben ponerse en NULL.
             Using cmd As New MySqlCommand(
-                "UPDATE contenedores SET tipos_ubicaciones_id = @u WHERE id = @id", ConexionBD.conexion, trx)
+                "UPDATE contenedores SET tipos_ubicaciones_id = @u, estados_contenedores_id = @e WHERE id = @id",
+                ConexionBD.conexion, trx)
                 cmd.Parameters.AddWithValue("@u", idUbicacion)
+                cmd.Parameters.AddWithValue("@e", nuevoEstado)
                 cmd.Parameters.AddWithValue("@id", idBin)
                 cmd.ExecuteNonQuery()
             End Using
 
             bin.UbicacionId = idUbicacion
-            RepositorioBins.InsertarHistorial(bin, CInt(TipoMov.TrasladoInterno), 0D, idUsuario, trx)
+            bin.EstadoId = nuevoEstado
+            If funcion = FuncionSalida Then
+                RepositorioBins.InsertarHistorial(bin, CInt(TipoMov.SalidaPacking), -bin.Neto, idUsuario, trx)
+            Else
+                RepositorioBins.InsertarHistorial(bin, CInt(TipoMov.TrasladoInterno), 0D, idUsuario, trx)
+            End If
 
             trx.Commit()
         Catch

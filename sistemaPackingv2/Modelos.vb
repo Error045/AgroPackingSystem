@@ -1,4 +1,4 @@
-Imports System.Collections.Generic
+﻿Imports System.Collections.Generic
 
 ' =====================================================================
 ' CONFIGURACIÓN: completa los valores marcados con TODO
@@ -16,6 +16,14 @@ Public Module ConfigBins
     ' Estado "Salida de Packing" (ya existe en estados_contenedores)
     Public Const EstadoDespachado As Integer = 17
 
+    ' Estados de cámara (estados_contenedores) y funciones de ubicación (tipos_ubicaciones.funciones_id).
+    ' Al mover un bin, el estado acompaña a la ubicación: frío -> 6, maduración -> 14, Salida -> 17.
+    Public Const EstadoCamaraFrio As Integer = 6
+    Public Const EstadoCamaraMaduracion As Integer = 14
+    Public Const FuncionCamaraFrio As Integer = 5        ' Camara 4, Camara 5
+    Public Const FuncionCamaraMaduracion As Integer = 7  ' Camara 1, 2, 3
+    Public Const FuncionSalida As Integer = 8            ' Salida
+
     ' TODO: confirmar si productos_precios.precio es POR KILO (True) o POR BIN (False)
     Public Const PrecioPorKilo As Boolean = True
 
@@ -25,7 +33,7 @@ Public Module ConfigBins
 
     ' TODO: id de un tipo de movimiento "Reajuste por ganancia de peso"
     ' (efecto suma). Mientras sea 0, repesar un bin que PESA MÁS se rechaza.
-    Public Const TipoGananciaPeso As Integer = 0
+    Public Const TipoGananciaPeso As Integer = 8   ' 8 = "Merma Deshidratación" (efecto suma): ajuste cuando un bin pesa más
 
     ' TODO: enlazar con tu variable global de sesión de usuario
     Public UsuarioActualId As Integer = 1
@@ -79,6 +87,7 @@ Public Class ResumenBin
     Public Property CalibreId As Integer
     Public Property Ubicacion As String
     Public Property Estado As String
+    Public Property EstadoId As Integer
     Public Property Ciclo As Integer
     Public Property Activo As Boolean
     Public Property Tara As Decimal

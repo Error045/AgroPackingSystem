@@ -69,6 +69,7 @@ Partial Class Form1
         Me.pnlMenu.Controls.Add(Me.btnNuevoProceso)
         Me.pnlMenu.Controls.Add(Me.btnRecepcion)
         Me.pnlMenu.Controls.Add(Me.btnNuevaRecepcion)
+        Me.pnlMenu.AutoScroll = True
         Me.pnlMenu.Dock = System.Windows.Forms.DockStyle.Left
         Me.pnlMenu.Location = New System.Drawing.Point(0, 0)
         Me.pnlMenu.Margin = New System.Windows.Forms.Padding(2)
@@ -99,7 +100,7 @@ Partial Class Form1
         Me.Button6.Name = "Button6"
         Me.Button6.Size = New System.Drawing.Size(230, 72)
         Me.Button6.TabIndex = 23
-        Me.Button6.Text = "ReProceso_inicio"
+        Me.Button6.Text = "Repesaje y Traspaso de Bins"
         Me.Button6.UseVisualStyleBackColor = True
         '
         'Button5
@@ -328,7 +329,7 @@ Partial Class Form1
         Me.pnlContenedor.Location = New System.Drawing.Point(230, 0)
         Me.pnlContenedor.Margin = New System.Windows.Forms.Padding(2)
         Me.pnlContenedor.Name = "pnlContenedor"
-        Me.pnlContenedor.Size = New System.Drawing.Size(1180, 1059)
+        Me.pnlContenedor.Size = New System.Drawing.Size(1300, 1059)
         Me.pnlContenedor.TabIndex = 3
         '
         'btnSimularPeso
@@ -353,7 +354,7 @@ Partial Class Form1
         '
         Me.AutoScaleDimensions = New System.Drawing.SizeF(6.0!, 13.0!)
         Me.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font
-        Me.ClientSize = New System.Drawing.Size(1410, 1061)
+        Me.ClientSize = New System.Drawing.Size(1541, 1061)
         Me.Controls.Add(Me.pnlMenu)
         Me.Controls.Add(Me.btnSimularPeso)
         Me.Controls.Add(Me.txtSimulador)

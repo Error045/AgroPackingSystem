@@ -24,15 +24,9 @@ Public Class ucUbicacion
     Private Sub CargarUbicaciones()
         Try
             Dim sql As String =
-                "SELECT u.id, CONCAT(u.nombre, ' (Disp: ', (u.capacidad - IFNULL(c.Ocupados, 0)), ')') AS DisplayName " &
+                "SELECT u.id, " & OcupacionUbicaciones.ColumnaNombre("u", "c") & " AS DisplayName " &
                 "FROM tipos_ubicaciones u " &
-                "LEFT JOIN (" &
-                "   SELECT a.tipos_ubicaciones_id, COUNT(a.id) as Ocupados " &
-                "   FROM contenedores a " &
-                "JOIN tipos_ubicaciones tu ON a.tipos_ubicaciones_id = tu.id " &
-                "   WHERE tu.estado = 1  AND tu.id <> 1 " &
-                "   GROUP BY a.tipos_ubicaciones_id" &
-                ") c ON u.id = c.tipos_ubicaciones_id " &
+                "LEFT JOIN " & OcupacionUbicaciones.SubconsultaOcupados() & " c ON u.id = c.tipos_ubicaciones_id " &
                 "WHERE u.estado = 1 AND u.funciones_id IN (5, 7)" ' Solo cámaras (frío y maduración): no patios, Basurero ni Salida
 
             dtUbicaciones = ObtenerDatos(sql) ' Asumo que tienes esta función global
@@ -151,6 +145,9 @@ Public Class ucUbicacion
                 Return
             End If
         Next
+
+        ' Cámara llena: se avisa y el operario decide (ver OcupacionUbicaciones.vb)
+        If Not OcupacionUbicaciones.ConfirmarCapacidad(OcupacionUbicaciones.ContarPorUbicacion(dgvResumen, "colUbicacion")) Then Return
 
         Dim idUsuario As Integer = 1
         Dim idFaseSistema As Integer = 4
@@ -496,4 +493,4 @@ Public Class ucUbicacion
 
 
 
-End Class
+End Class

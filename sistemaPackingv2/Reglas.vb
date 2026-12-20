@@ -13,6 +13,10 @@ Public Class ReglaBinActivo
         If Not ctx.Origen.Activo OrElse Not ctx.Destino.Activo Then
             Return ResultadoRegla.Bloquear("Uno de los bins está inactivo.")
         End If
+        ' Hay bins con estado "Salida de Packing" que siguen con estado = 1
+        If ctx.Origen.EstadoId = EstadoDespachado OrElse ctx.Destino.EstadoId = EstadoDespachado Then
+            Return ResultadoRegla.Bloquear("Uno de los bins figura como despachado (Salida de Packing).")
+        End If
         Return ResultadoRegla.Ok()
     End Function
 End Class

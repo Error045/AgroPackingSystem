@@ -1,4 +1,4 @@
-Imports MySql.Data.MySqlClient
+﻿Imports MySql.Data.MySqlClient
 Imports System.Linq
 
 ' =====================================================================
@@ -73,7 +73,7 @@ Public Class RepositorioBins
     Public Shared Function ObtenerResumen(id As Integer) As ResumenBin
         Dim sql = "SELECT c.id, p.nombre AS producto, v.nombre AS variedad, " &
                   "ca.id AS calibre_id, ca.nombre AS calibre, ca.numero AS calibre_numero, " &
-                  "u.nombre AS ubicacion, e.nombre AS estado_nombre, c.ciclo, c.estado, " &
+                  "u.nombre AS ubicacion, e.nombre AS estado_nombre, c.estados_contenedores_id AS estado_id, c.ciclo, c.estado, " &
                   "c.kilos_brutos, c.kilos_netos, t.tara " &
                   "FROM contenedores c " &
                   "JOIN productos p ON p.id = c.productos_id " &
@@ -106,6 +106,7 @@ Public Class RepositorioBins
             .Calibre = r("calibre").ToString() & " (" & r("calibre_numero").ToString() & ")",
             .Ubicacion = r("ubicacion").ToString(),
             .Estado = r("estado_nombre").ToString(),
+            .EstadoId = Convert.ToInt32(r("estado_id")),
             .Ciclo = Convert.ToInt32(r("ciclo")),
             .Activo = IsDBNull(r("estado")) OrElse Convert.ToInt32(r("estado")) = 1,
             .Bruto = Convert.ToDecimal(r("kilos_brutos")),
@@ -115,15 +116,12 @@ Public Class RepositorioBins
     End Function
 
     ' ------------------------------------------------------------------
-    ' Cámaras con su disponibilidad (misma lógica que ucUbicacion,
-    ' pero sin contar bins vacíos)
+    ' Cámaras con su disponibilidad (regla común en OcupacionUbicaciones.vb)
     ' ------------------------------------------------------------------
     Public Shared Function ListarUbicaciones() As DataTable
-        Dim sql = "SELECT u.id, CONCAT(u.nombre, ' (Disp: ', (u.capacidad - IFNULL(c.Ocupados, 0)), ')') AS DisplayName " &
+        Dim sql = "SELECT u.id, u.funciones_id, " & OcupacionUbicaciones.ColumnaNombre("u", "c") & " AS DisplayName " &
                   "FROM tipos_ubicaciones u " &
-                  "LEFT JOIN (SELECT tipos_ubicaciones_id, COUNT(id) AS Ocupados " &
-                  "           FROM contenedores WHERE estado = 1 AND kilos_netos > 0 " &
-                  "           GROUP BY tipos_ubicaciones_id) c ON u.id = c.tipos_ubicaciones_id " &
+                  "LEFT JOIN " & OcupacionUbicaciones.SubconsultaOcupados() & " c ON u.id = c.tipos_ubicaciones_id " &
                   "WHERE u.estado = 1 AND u.id <> 1 ORDER BY u.nombre"
         Dim dt As New DataTable()
         Try
