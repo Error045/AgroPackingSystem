@@ -23,6 +23,7 @@ Partial Class Form1
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
         Me.pnlMenu = New System.Windows.Forms.Panel()
+        Me.btnRepesajeBloque = New System.Windows.Forms.Button()
         Me.btnHistorialBin = New System.Windows.Forms.Button()
         Me.btnGuiaDespacho = New System.Windows.Forms.Button()
         Me.Button6 = New System.Windows.Forms.Button()
@@ -51,6 +52,7 @@ Partial Class Form1
         '
         'pnlMenu
         '
+        Me.pnlMenu.Controls.Add(Me.btnRepesajeBloque)
         Me.pnlMenu.Controls.Add(Me.btnHistorialBin)
         Me.pnlMenu.Controls.Add(Me.btnGuiaDespacho)
         Me.pnlMenu.Controls.Add(Me.Button6)
@@ -78,6 +80,19 @@ Partial Class Form1
         Me.pnlMenu.Name = "pnlMenu"
         Me.pnlMenu.Size = New System.Drawing.Size(230, 1061)
         Me.pnlMenu.TabIndex = 2
+        '
+        'btnRepesajeBloque
+        '
+        Me.btnRepesajeBloque.Dock = System.Windows.Forms.DockStyle.Top
+        Me.btnRepesajeBloque.FlatStyle = System.Windows.Forms.FlatStyle.Flat
+        Me.btnRepesajeBloque.Font = New System.Drawing.Font("Microsoft Sans Serif", 13.8!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.btnRepesajeBloque.Location = New System.Drawing.Point(0, 1440)
+        Me.btnRepesajeBloque.Margin = New System.Windows.Forms.Padding(2)
+        Me.btnRepesajeBloque.Name = "btnRepesajeBloque"
+        Me.btnRepesajeBloque.Size = New System.Drawing.Size(230, 72)
+        Me.btnRepesajeBloque.TabIndex = 26
+        Me.btnRepesajeBloque.Text = "Repesaje en Bloque"
+        Me.btnRepesajeBloque.UseVisualStyleBackColor = True
         '
         'btnHistorialBin
         '
@@ -407,4 +422,5 @@ Partial Class Form1
     Friend WithEvents Button6 As Button
     Friend WithEvents btnGuiaDespacho As Button
     Friend WithEvents btnHistorialBin As Button
+    Friend WithEvents btnRepesajeBloque As Button
 End Class

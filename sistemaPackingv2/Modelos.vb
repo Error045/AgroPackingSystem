@@ -13,6 +13,13 @@ Public Module ConfigBins
     ' No usar 18: ese id es "Vacío (traspasado)".
     Public Const EstadoEnReproceso As Integer = 20
 
+    ' Otros estados de estados_contenedores que usa el repesaje en bloque
+    Public Const EstadoEnProceso As Integer = 2
+    Public Const EstadoProcesado As Integer = 3
+    Public Const EstadoProcesadoPallet As Integer = 8
+    Public Const EstadoDesecho As Integer = 12
+    Public Const EstadoRepesaje As Integer = 16
+
     ' Estado "Salida de Packing" (ya existe en estados_contenedores)
     Public Const EstadoDespachado As Integer = 17
 
@@ -78,6 +85,15 @@ Public Class BinInfo
     Public Property Composicion As New List(Of ComposicionItem)
 End Class
 
+' Un bin dentro de un repesaje en bloque
+Public Class RepesajeItem
+    Public Property BinId As Integer
+    Public Property Tara As Decimal
+    Public Property NetoAnterior As Decimal
+    Public Property Capacidad As Decimal       ' kg netos máximos del envase
+    Public Property NetoNuevo As Decimal?      ' Nothing = aún no se captura el peso
+End Class
+
 ' Bin para mostrar en pantalla (con nombres)
 Public Class ResumenBin
     Public Property Id As Integer
@@ -90,6 +106,8 @@ Public Class ResumenBin
     Public Property EstadoId As Integer
     Public Property Ciclo As Integer
     Public Property Activo As Boolean
+    Public Property TipoContenedor As String
+    Public Property Capacidad As Decimal
     Public Property Tara As Decimal
     Public Property Neto As Decimal
     Public Property Bruto As Decimal

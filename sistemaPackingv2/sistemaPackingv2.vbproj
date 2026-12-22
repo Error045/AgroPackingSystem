@@ -221,6 +221,9 @@
     <Compile Include="ucHistorialBin.vb">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="ucRepesajeBloque.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="ucCaja.Designer.vb">
       <DependentUpon>ucCaja.vb</DependentUpon>
     </Compile>

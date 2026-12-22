@@ -457,7 +457,10 @@ Public Class ucGuiaDespacho
                 If textoAdv.Length > 1000 Then textoAdv = textoAdv.Substring(0, 1000)
             End If
 
-            If MessageBox.Show("Al emitir, los bins salen del inventario y se congelan kilos y valores." &
+            Dim efecto = If(ServicioGuias.SacaInventario(_guiaId),
+                            "Al emitir, los bins salen del inventario y se congelan kilos y valores.",
+                            "Guía interna: se congelan los kilos y los bins SIGUEN en el inventario.")
+            If MessageBox.Show(efecto &
                                vbCrLf & vbCrLf & "¿Emitir la guía?", "Confirmar emisión",
                                MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then Return
 
@@ -480,8 +483,17 @@ Public Class ucGuiaDespacho
         Dim motivo = Microsoft.VisualBasic.Interaction.InputBox("Motivo de la anulación:", "Anular guía", "")
         If String.IsNullOrWhiteSpace(motivo) Then Return
 
-        Dim pregunta As String = If(_estado = "EMITIDA",
-            "Los bins volverán al inventario. ¿Anular la guía?", "¿Anular este borrador?")
+        Dim pregunta As String = "¿Anular este borrador?"
+        If _estado = "EMITIDA" Then
+            Try
+                pregunta = If(ServicioGuias.SacaInventario(_guiaId),
+                              "Los bins volverán al inventario. ¿Anular la guía?",
+                              "Es una guía interna: los bins no cambian. ¿Anular la guía?")
+            Catch ex As Exception
+                ErrorMsg(ex)
+                Return
+            End Try
+        End If
         If MessageBox.Show(pregunta, "Confirmar anulación", MessageBoxButtons.YesNo,
                            MessageBoxIcon.Warning) <> DialogResult.Yes Then Return
 
