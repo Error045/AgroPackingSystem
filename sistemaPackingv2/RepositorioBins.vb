@@ -74,7 +74,7 @@ Public Class RepositorioBins
         Dim sql = "SELECT c.id, p.nombre AS producto, v.nombre AS variedad, " &
                   "ca.id AS calibre_id, ca.nombre AS calibre, ca.numero AS calibre_numero, " &
                   "u.nombre AS ubicacion, e.nombre AS estado_nombre, c.estados_contenedores_id AS estado_id, c.ciclo, c.estado, " &
-                  "c.kilos_brutos, c.kilos_netos, t.tara " &
+                  "c.kilos_brutos, c.kilos_netos, t.tara, t.nombre AS tipo_nombre, t.capacidad " &
                   "FROM contenedores c " &
                   "JOIN productos p ON p.id = c.productos_id " &
                   "JOIN variedades v ON v.id = c.variedades_id " &
@@ -111,7 +111,9 @@ Public Class RepositorioBins
             .Activo = IsDBNull(r("estado")) OrElse Convert.ToInt32(r("estado")) = 1,
             .Bruto = Convert.ToDecimal(r("kilos_brutos")),
             .Neto = Convert.ToDecimal(r("kilos_netos")),
-            .Tara = Convert.ToDecimal(r("tara"))
+            .Tara = Convert.ToDecimal(r("tara")),
+            .TipoContenedor = r("tipo_nombre").ToString(),
+            .Capacidad = Convert.ToDecimal(r("capacidad"))
         }
     End Function
 

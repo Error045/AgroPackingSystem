@@ -126,7 +126,7 @@ Public Class ucOrdenRepesaje
 
         sesionActual.PesoAcumuladoAnterior = 0
         ' Guardamos en la sesión el peso CALCULADO
-        sesionActual.RegistrarPesaje(pesoBrutoEsteBin, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado)
+        If Not sesionActual.RegistrarPesaje(pesoBrutoEsteBin, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado, brutoDeBalanza) Then Return
 
 
         ' D. Evaluamos si terminamos el ciclo

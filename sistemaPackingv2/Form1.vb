@@ -546,4 +546,12 @@ Public Class Form1
         pnlContenedor.Controls.Clear()
         pnlContenedor.Controls.Add(New ucGuiaDespacho With {.Dock = DockStyle.Fill})
     End Sub
+
+    Private Sub btnRepesajeBloque_Click(sender As Object, e As EventArgs) Handles btnRepesajeBloque.Click
+        NavegarA(New ucRepesajeBloque())
+    End Sub
+
+    Private Sub btnHistorialBin_Click(sender As Object, e As EventArgs) Handles btnHistorialBin.Click
+        NavegarA(New ucHistorialBin())
+    End Sub
 End Class

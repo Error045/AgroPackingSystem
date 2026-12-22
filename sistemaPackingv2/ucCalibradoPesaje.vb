@@ -90,7 +90,7 @@ Public Class ucCalibradoPesaje
         End If
 
         ' B. Guardamos la matemática en la sesión (Igual que en Recepción)
-        sesionActual.RegistrarPesaje(totalRealBascula, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado)
+        If Not sesionActual.RegistrarPesaje(totalRealBascula, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado, brutoDeBalanza) Then Return
 
         ' C. Evaluamos si terminamos el ciclo
         If sesionActual.CicloCompleto Then

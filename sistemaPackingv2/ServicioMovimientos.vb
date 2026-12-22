@@ -48,36 +48,7 @@ Public Class ServicioMovimientos
             trx = ConexionBD.conexion.BeginTransaction()
 
             Dim bin = RepositorioBins.LeerBin(idBin, trx)
-            If Not bin.Activo Then Throw New Exception("El bin está inactivo.")
-            If bin.EstadoId = EstadoDespachado Then Throw New Exception("El bin figura como despachado (Salida de Packing).")
-
-            Dim netoAnterior = bin.Neto
-            If netoAnterior <= 0 Then
-                Throw New Exception("El bin está vacío. Para ponerle fruta use un traspaso o un ingreso de recepción.")
-            End If
-
-            Dim netoNuevo = brutoNuevo - bin.Tara
-            If netoNuevo <= 0 Then Throw New Exception("El peso ingresado es menor o igual a la tara del envase.")
-
-            Dim merma = netoAnterior - netoNuevo   ' > 0 pierde peso, < 0 gana peso
-
-            Dim tipoMovimientoId As Integer = CInt(TipoMov.MermaReajuste)
-            If merma < 0 Then
-                If TipoGananciaPeso = 0 Then
-                    Throw New Exception($"El bin pesa {-merma:N2} kg MÁS que lo registrado. " &
-                                        "Aún no hay un tipo de movimiento definido para ganancia de peso.")
-                End If
-                tipoMovimientoId = TipoGananciaPeso
-            End If
-
-            bin.Bruto = brutoNuevo
-            bin.Neto = netoNuevo
-
-            RepositorioBins.ActualizarKilos(bin, trx)
-            RepositorioBins.EscalarComposicion(idBin, netoAnterior, netoNuevo, trx)
-            If merma <> 0 Then
-                RepositorioBins.InsertarHistorial(bin, tipoMovimientoId, -merma, idUsuario, trx)
-            End If
+            Dim merma = RepesarBin(bin, brutoNuevo, idUsuario, trx)
 
             trx.Commit()
             Return merma
@@ -88,6 +59,121 @@ Public Class ServicioMovimientos
             ConexionBD.Cerrar()
         End Try
     End Function
+
+    ' Repesa un bin ya leído y bloqueado, dentro de la transacción de quien llama
+    Private Shared Function RepesarBin(bin As BinInfo, brutoNuevo As Decimal, idUsuario As Integer,
+                                       trx As MySqlTransaction) As Decimal
+        If Not bin.Activo Then Throw New Exception("El bin está inactivo.")
+        If bin.EstadoId = EstadoDespachado Then Throw New Exception("El bin figura como despachado (Salida de Packing).")
+
+        Dim netoAnterior = bin.Neto
+        If netoAnterior <= 0 Then
+            Throw New Exception("El bin está vacío. Para ponerle fruta use un traspaso o un ingreso de recepción.")
+        End If
+
+        Dim netoNuevo = brutoNuevo - bin.Tara
+        If netoNuevo <= 0 Then Throw New Exception("El peso ingresado es menor o igual a la tara del envase.")
+
+        Dim merma = netoAnterior - netoNuevo   ' > 0 pierde peso, < 0 gana peso
+
+        Dim tipoMovimientoId As Integer = CInt(TipoMov.MermaReajuste)
+        If merma < 0 Then
+            If TipoGananciaPeso = 0 Then
+                Throw New Exception($"El bin pesa {-merma:N2} kg MÁS que lo registrado. " &
+                                    "Aún no hay un tipo de movimiento definido para ganancia de peso.")
+            End If
+            tipoMovimientoId = TipoGananciaPeso
+        End If
+
+        bin.Bruto = brutoNuevo
+        bin.Neto = netoNuevo
+
+        RepositorioBins.ActualizarKilos(bin, trx)
+        RepositorioBins.EscalarComposicion(bin.Id, netoAnterior, netoNuevo, trx)
+        If merma <> 0 Then
+            RepositorioBins.InsertarHistorial(bin, tipoMovimientoId, -merma, idUsuario, trx)
+        End If
+        Return merma
+    End Function
+
+    ' ==================================================================
+    ' 1b. REPESAR EN BLOQUE: varios bines pesados juntos en un transporte.
+    '     Se guardan todos o ninguno.
+    ' ==================================================================
+
+    ' Motivo por el que un bin no se puede repesar ("" = se puede)
+    Public Shared Function MotivoNoRepesable(activo As Boolean, estadoId As Integer, neto As Decimal) As String
+        If Not activo Then Return "está inactivo"
+        Select Case estadoId
+            Case EstadoDespachado : Return "ya salió del packing"
+            Case EstadoProcesado, EstadoProcesadoPallet : Return "ya fue procesado"
+            Case EstadoDesecho : Return "figura como desecho"
+            Case EstadoVacio : Return "está vacío (traspasado)"
+        End Select
+        If neto <= 0 Then Return "no tiene kilos registrados"
+        Return ""
+    End Function
+
+    ' El transporte levanta los bines de a uno sin bajar los anteriores: el bruto de este
+    ' bin es lo que marca la pesa ahora menos lo que marcaba con los anteriores.
+    Public Shared Sub PesarAcumulado(item As RepesajeItem, pesaAhora As Decimal, pesaAnterior As Decimal)
+        Dim bruto = pesaAhora - pesaAnterior
+        Dim neto = bruto - item.Tara
+        If neto <= 0 Then
+            Throw New Exception($"El peso de este bin ({bruto:N1} kg) no supera la tara de su envase ({item.Tara:0.##} kg)." &
+                                If(pesaAnterior > 0, vbCrLf & "Los bines ya pesados deben seguir arriba del transporte.", ""))
+        End If
+        If item.Capacidad > 0 AndAlso neto > item.Capacidad Then
+            Throw New Exception($"Exceso de carga: {neto:N1} kg netos y el envase admite {item.Capacidad:N1} kg." & vbCrLf &
+                                "Revise que haya subido un solo bin desde el último pesaje.")
+        End If
+        item.NetoNuevo = neto
+    End Sub
+
+    Public Shared Sub RepesarBloque(items As List(Of RepesajeItem), idUsuario As Integer)
+        If items.Count = 0 Then Throw New Exception("No hay bines para repesar.")
+
+        Dim trx As MySqlTransaction = Nothing
+        Try
+            ConexionBD.Abrir()
+            trx = ConexionBD.conexion.BeginTransaction()
+
+            ' Siempre por id ascendente, igual que el resto del servicio (evita deadlocks)
+            For Each item In items.OrderBy(Function(i) i.BinId)
+                If Not item.NetoNuevo.HasValue Then Throw New Exception($"Bin {item.BinId}: falta capturar el peso.")
+
+                Dim bin = RepositorioBins.LeerBin(item.BinId, trx)
+                Dim motivo = MotivoNoRepesable(bin.Activo, bin.EstadoId, bin.Neto)
+                If motivo <> "" Then Throw New Exception($"Bin {bin.Id}: {motivo}.")
+                If Math.Abs(bin.Neto - item.NetoAnterior) > 0.01D OrElse bin.Tara <> item.Tara Then
+                    Throw New Exception($"Bin {bin.Id}: sus kilos cambiaron mientras se pesaba. Vuelva a escanearlo.")
+                End If
+
+                ' Bin que llegó desde la cámara para repesarse: vuelve al proceso
+                If bin.EstadoId = EstadoRepesaje Then
+                    bin.EstadoId = EstadoEnProceso
+                End If
+                RepesarBin(bin, item.NetoNuevo.Value + bin.Tara, idUsuario, trx)
+
+                ' Si está en una orden de paletizado en curso, queda como "Repesaje" (3)
+                Using cmd As New MySqlCommand(
+                    "UPDATE procesos_bines_origen b JOIN procesos_paletizado p ON p.id = b.procesos_paletizado_id " &
+                    "SET b.estados_bines_id = 3 " &
+                    "WHERE b.contenedores_id = @id AND b.estado = 1 AND b.estados_bines_id <> 4 " &
+                    "AND p.estado = 1 AND p.estados_procesos_pallets_id = 1", ConexionBD.conexion, trx)
+                    cmd.Parameters.AddWithValue("@id", bin.Id)
+                    cmd.ExecuteNonQuery()
+                End Using
+            Next
+
+            trx.Commit()
+        Catch
+            trx?.Rollback()
+            Throw
+        Finally
+            ConexionBD.Cerrar()
+        End Try
+    End Sub
 
     ' ==================================================================
     ' 2. PREVISUALIZAR un traspaso (no guarda nada)

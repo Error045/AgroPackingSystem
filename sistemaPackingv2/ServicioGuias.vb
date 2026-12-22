@@ -42,6 +42,19 @@ Public Class ServicioGuias
         Return Tabla("SELECT id, nombre FROM tipos_salidas WHERE estado = 1 ORDER BY nombre")
     End Function
 
+    ' False si la guía es interna (ej. Repesaje) y emitirla no saca los bins del inventario
+    Public Shared Function SacaInventario(guiaId As Integer) As Boolean
+        Dim dt = Tabla("SELECT t.* FROM guias_despacho g JOIN tipos_salidas t ON t.id = g.tipos_salidas_id " &
+                       "WHERE g.id = @id", New MySqlParameter("@id", guiaId))
+        Return dt.Rows.Count = 0 OrElse LeerSacaInventario(dt.Rows(0))
+    End Function
+
+    ' Si la base aún no tiene la columna (script 2026-12-22), toda guía saca del inventario, como antes
+    Private Shared Function LeerSacaInventario(tipo As DataRow) As Boolean
+        If Not tipo.Table.Columns.Contains("saca_inventario") Then Return True
+        Return Convert.ToInt32(tipo("saca_inventario")) = 1
+    End Function
+
     Public Shared Function ListarPersonas() As DataTable
         Return Tabla("SELECT CAST(id AS SIGNED) AS id, " &
                      "CONCAT(nombre, IF(empresa IS NULL OR empresa = '', '', CONCAT(' - ', empresa))) AS nombre " &
@@ -184,11 +197,12 @@ Public Class ServicioGuias
                   "t.requiere_destinatario, t.cobra_servicio " &
                   "FROM guias_despacho g JOIN tipos_salidas t ON t.id = g.tipos_salidas_id " &
                   "WHERE g.id = @id FOR UPDATE"
+        Dim guia As GuiaInfo
         Using cmd As New MySqlCommand(sql, ConexionBD.conexion, trx)
             cmd.Parameters.AddWithValue("@id", guiaId)
             Using rd = cmd.ExecuteReader()
                 If Not rd.Read() Then Throw New Exception($"La guía {guiaId} no existe.")
-                Return New GuiaInfo With {
+                guia = New GuiaInfo With {
                     .Id = Convert.ToInt32(rd("id")),
                     .Numero = Convert.ToInt32(rd("numero")),
                     .Estado = rd("estado").ToString(),
@@ -204,6 +218,16 @@ Public Class ServicioGuias
                 }
             End Using
         End Using
+
+        Dim tipo As New DataTable()
+        Using cmd As New MySqlCommand("SELECT * FROM tipos_salidas WHERE id = @t", ConexionBD.conexion, trx)
+            cmd.Parameters.AddWithValue("@t", guia.TipoSalida.Id)
+            Using da As New MySqlDataAdapter(cmd)
+                da.Fill(tipo)
+            End Using
+        End Using
+        guia.TipoSalida.SacaInventario = LeerSacaInventario(tipo.Rows(0))
+        Return guia
     End Function
 
     Private Shared Function IdsBines(guiaId As Integer, trx As MySqlTransaction) As List(Of Integer)
@@ -429,7 +453,8 @@ Public Class ServicioGuias
             End Using
 
             ' Ubicación "Salida" (funciones_id = 8): adonde van los bins despachados
-            Dim ubicacionSalida = ObtenerUbicacionSalida(trx)
+            Dim ubicacionSalida As Integer = 0
+            If guia.TipoSalida.SacaInventario Then ubicacionSalida = ObtenerUbicacionSalida(trx)
 
             For Each bin In bines
                 Dim precioId As Integer = 0
@@ -458,6 +483,19 @@ Public Class ServicioGuias
                     cmd.Parameters.AddWithValue("@c", bin.Id)
                     cmd.ExecuteNonQuery()
                 End Using
+
+                ' Guía interna (ej. Repesaje): solo queda la foto de los kilos. El bin sigue
+                ' en su cámara y se libera para poder ir después en una guía de venta o despacho.
+                If Not guia.TipoSalida.SacaInventario Then
+                    Using cmd As New MySqlCommand(
+                        "UPDATE guias_despacho_bins SET vigente = NULL WHERE guias_despacho_id=@g AND contenedores_id=@c",
+                        ConexionBD.conexion, trx)
+                        cmd.Parameters.AddWithValue("@g", guiaId)
+                        cmd.Parameters.AddWithValue("@c", bin.Id)
+                        cmd.ExecuteNonQuery()
+                    End Using
+                    Continue For
+                End If
 
                 ' Un renglón por recepción (base del cobro)
                 Dim sumaComp = bin.Composicion.Sum(Function(c) c.Kilos)
@@ -535,7 +573,7 @@ Public Class ServicioGuias
             If guia.Estado = "ANULADA" Then Throw New Exception("La guía ya está anulada.")
             If guia.Facturada Then Throw New Exception("La guía ya fue facturada y no se puede anular.")
 
-            If guia.Estado = "EMITIDA" Then
+            If guia.Estado = "EMITIDA" AndAlso guia.TipoSalida.SacaInventario Then
                 For Each bin In CargarBines(IdsBines(guiaId, trx), trx)
                     If bin.EstadoId <> EstadoDespachado Then
                         Throw New Exception($"El bin {bin.Id} ya no figura como despachado.")

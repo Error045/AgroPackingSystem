@@ -10,6 +10,7 @@ Public Class TipoSalidaInfo
     Public Property GrupoRequerido As Integer          ' 0 = cualquiera, 1 = compra, 2 = servicio
     Public Property RequiereDestinatario As Boolean
     Public Property CobraServicio As Boolean
+    Public Property SacaInventario As Boolean = True   ' False = guía interna (ej. Repesaje): los bins no salen
 End Class
 
 Public Class GuiaInfo
@@ -98,6 +99,9 @@ Public Class ReglaGuiaHomogenea
     Implements IReglaGuia
 
     Public Function Evaluar(ctx As ContextoGuia) As ResultadoRegla Implements IReglaGuia.Evaluar
+        ' Guía interna: la fruta no sale ni se cobra, puede ir de todo junto
+        If Not ctx.Guia.TipoSalida.SacaInventario Then Return ResultadoRegla.Ok()
+
         Dim todos As New List(Of ComposicionItem)(ctx.Bin.Composicion)
         For Each o In ctx.OtrosBines
             todos.AddRange(o.Composicion)
@@ -121,7 +125,7 @@ Public Class ReglaDuenoDestinatario
     Implements IReglaGuia
 
     Public Function Evaluar(ctx As ContextoGuia) As ResultadoRegla Implements IReglaGuia.Evaluar
-        If ctx.Guia.PersonaId > 0 AndAlso
+        If ctx.Guia.TipoSalida.SacaInventario AndAlso ctx.Guia.PersonaId > 0 AndAlso
            ctx.Bin.Composicion.Any(Function(c) c.SoloMismoDueno AndAlso c.PersonaId <> ctx.Guia.PersonaId) Then
             Return ResultadoRegla.Bloquear(
                 $"Bin {ctx.Bin.Id}: pertenece a un dueño distinto del destinatario de la guía.")

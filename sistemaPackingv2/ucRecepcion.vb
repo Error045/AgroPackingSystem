@@ -120,7 +120,7 @@
 
 
         ' 2. Enviamos el dato a la sesión matemática (ella hace la resta por nosotros) ej: bin1 =500; bins2 = 400; totalRealBascula = bins1+bin2 (900); bin2 = totalRealBascula - bins1;  bin2 = 900-500 
-        sesionActual.RegistrarPesaje(totalRealBascula, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado)
+        If Not sesionActual.RegistrarPesaje(totalRealBascula, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado, brutoDeBalanza) Then Return
         ' Antiguo cálculo se modificó por problemas de resta de bines no tomaba el total de los bines ej: bin1 =500; bins2 = 400; brutoDeBalanza = bin2 (400); bin2 = brutoDeBalanza - bins1;   bin2 = 400 -500; bin2 = -100;
         ' sesionActual.RegistrarPesaje(brutoDeBalanza, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado)
 
