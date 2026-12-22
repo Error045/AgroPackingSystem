@@ -30,7 +30,7 @@ Public Class ucProcesoPaletizado
                 If row.Cells("Estado").Value IsNot DBNull.Value AndAlso row.Cells("Estado").Value IsNot Nothing Then
                     Dim estadoActual As String = row.Cells("Estado").Value.ToString()
 
-                    If estadoActual.Equals("Procesado", StringComparison.OrdinalIgnoreCase) Then
+                    If estadoActual.StartsWith("Procesado", StringComparison.OrdinalIgnoreCase) Then
                         row.DefaultCellStyle.BackColor = Color.LightGreen
                         row.DefaultCellStyle.ForeColor = Color.Black
                     Else
@@ -88,37 +88,79 @@ Public Class ucProcesoPaletizado
         End If
     End Sub
 
+    ' Regla única para validar y procesar (la misma que usa la app: ProcesoPallet.php en Laravel).
+    ' Devuelve el motivo por el que el bin no se puede procesar, o "" si está listo.
+    ' Requiere la conexión abierta.
+    Private Function MotivoRechazo(idBin As Integer, Optional transaccion As MySqlTransaction = Nothing) As String
+        Dim sql As String = "SELECT a.estados_contenedores_id, a.kilos_netos, IFNULL(d.nombre, '') AS estado_nombre, " &
+                            "b.estados_bines_id, IFNULL(c.estados_procesos_pallets_id = 1 AND c.estado = 1, 0) AS en_curso " &
+                            "FROM contenedores a " &
+                            "LEFT JOIN estados_contenedores d ON a.estados_contenedores_id = d.id " &
+                            "LEFT JOIN procesos_bines_origen b ON b.contenedores_id = a.id AND b.procesos_paletizado_id = @procesoid " &
+                            "LEFT JOIN procesos_paletizado c ON b.procesos_paletizado_id = c.id " &
+                            "WHERE a.id = @id ORDER BY b.id DESC LIMIT 1"
+
+        Using cmd As New MySqlCommand(sql, ConexionBD.conexion, transaccion)
+            cmd.Parameters.AddWithValue("@procesoid", procesoIdActual)
+            cmd.Parameters.AddWithValue("@id", idBin)
+
+            Using reader = cmd.ExecuteReader()
+                If Not reader.Read() Then Return "El bin no existe"
+
+                Dim estadoContenedor As Integer = Convert.ToInt32(reader("estados_contenedores_id"))
+                Dim enOrden As Boolean = Not IsDBNull(reader("estados_bines_id"))
+
+                ' 8 = Procesado para Pallet; en la orden, 4 = Procesado
+                If estadoContenedor = 8 OrElse (enOrden AndAlso Convert.ToInt32(reader("estados_bines_id")) = 4) Then
+                    Return "El bin ya fue procesado"
+                End If
+                If Not enOrden Then Return "No pertenece al proceso de paletizado"
+                If Convert.ToInt32(reader("en_curso")) = 0 Then Return "El proceso ya no está en curso"
+
+                ' 12 = Desecho, 17 = Salida de Packing, 18 = Vacío (traspasado), 20 = En Reproceso
+                If {12, 17, 18, 20}.Contains(estadoContenedor) Then
+                    Return "Estado del bin: " & reader("estado_nombre").ToString()
+                End If
+                If Convert.ToDecimal(reader("kilos_netos")) <= 0 Then Return "El bin no tiene kilos"
+            End Using
+        End Using
+
+        Return ""
+    End Function
+
+    Private Sub MostrarRechazo(motivo As String)
+        idDetalleValidado = 0
+        lblEstado.Text = "❌ INVÁLIDO: " & motivo
+        lblEstado.ForeColor = Color.Red
+        btnProcesar.Enabled = False
+        txtIdRecepcion.SelectAll()
+        txtIdRecepcion.Focus()
+    End Sub
+
     Private Sub ValidarCodigoBarras()
         Dim codigoLeido As String = txtIdRecepcion.Text.Trim()
         If String.IsNullOrEmpty(codigoLeido) Then Return
 
+        ' Solo números: MySQL convertiría "123abc" en 123
+        Dim idBin As Integer
+        If Not Integer.TryParse(codigoLeido, idBin) Then
+            MostrarRechazo("El código no corresponde a un bin")
+            Return
+        End If
+
         Try
-            ' Consulta corregida apuntando a la persistencia del flujo de paletizado
-            Dim sql As String = "SELECT contenedores_id FROM procesos_bines_origen " &
-                                "WHERE procesos_paletizado_id = @procesoid AND contenedores_id = @textodeltxt"
-
             ConexionBD.Abrir()
-            Using cmd As New MySqlCommand(sql, ConexionBD.conexion)
-                cmd.Parameters.AddWithValue("@procesoid", procesoIdActual)
-                cmd.Parameters.AddWithValue("@textodeltxt", codigoLeido)
+            Dim motivo As String = MotivoRechazo(idBin)
 
-                Dim resultado = cmd.ExecuteScalar()
-
-                If resultado IsNot Nothing Then
-                    idDetalleValidado = Convert.ToInt32(resultado)
-                    lblEstado.Text = "✅ VÁLIDO: Registro encontrado en el proceso"
-                    lblEstado.ForeColor = Color.Green
-                    btnProcesar.Enabled = True
-                    btnProcesar.Focus()
-                Else
-                    idDetalleValidado = 0
-                    lblEstado.Text = "❌ INVÁLIDO: No pertenece al proceso de paletizado"
-                    lblEstado.ForeColor = Color.Red
-                    btnProcesar.Enabled = False
-                    txtIdRecepcion.SelectAll()
-                    txtIdRecepcion.Focus()
-                End If
-            End Using
+            If motivo = "" Then
+                idDetalleValidado = idBin
+                lblEstado.Text = "✅ VÁLIDO: Registro encontrado en el proceso"
+                lblEstado.ForeColor = Color.Green
+                btnProcesar.Enabled = True
+                btnProcesar.Focus()
+            Else
+                MostrarRechazo(motivo)
+            End If
         Catch ex As Exception
             MessageBox.Show("Error al validar código: " & ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error)
         Finally
@@ -135,6 +177,19 @@ Public Class ucProcesoPaletizado
 
             Using transaccion = ConexionBD.conexion.BeginTransaction()
                 Try
+                    ' Bloquea el bin y vuelve a validar: pudo procesarse en la app o en otro equipo
+                    Using cmdBloqueo As New MySqlCommand("SELECT id FROM contenedores WHERE id = @id FOR UPDATE", ConexionBD.conexion, transaccion)
+                        cmdBloqueo.Parameters.AddWithValue("@id", idDetalleValidado)
+                        cmdBloqueo.ExecuteScalar()
+                    End Using
+
+                    Dim motivo As String = MotivoRechazo(idDetalleValidado, transaccion)
+                    If motivo <> "" Then
+                        transaccion.Rollback()
+                        MostrarRechazo(motivo)
+                        Return
+                    End If
+
                     ' 1. Actualizar el estado del contenedor a Procesado para Pallet (ID = 8)
                     Dim sqlProceso As String = "UPDATE contenedores SET estados_contenedores_id = 8 WHERE id = @id"
 
@@ -155,6 +210,15 @@ Public Class ucProcesoPaletizado
                     Using cmdDetalle As New MySqlCommand(sqlDetalle, ConexionBD.conexion, transaccion)
                         cmdDetalle.Parameters.AddWithValue("@id", idDetalleValidado)
                         cmdDetalle.ExecuteNonQuery()
+                    End Using
+
+                    ' 3. Cerrar el bin en la orden (4 = Procesado), para que la app lo vea igual
+                    Dim sqlOrden As String = "UPDATE procesos_bines_origen SET estados_bines_id = 4 " &
+                                             "WHERE procesos_paletizado_id = @procesoid AND contenedores_id = @id"
+                    Using cmdOrden As New MySqlCommand(sqlOrden, ConexionBD.conexion, transaccion)
+                        cmdOrden.Parameters.AddWithValue("@procesoid", procesoIdActual)
+                        cmdOrden.Parameters.AddWithValue("@id", idDetalleValidado)
+                        cmdOrden.ExecuteNonQuery()
                     End Using
 
                     transaccion.Commit()

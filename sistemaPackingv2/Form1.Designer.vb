@@ -23,6 +23,7 @@ Partial Class Form1
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
         Me.pnlMenu = New System.Windows.Forms.Panel()
+        Me.btnHistorialBin = New System.Windows.Forms.Button()
         Me.btnGuiaDespacho = New System.Windows.Forms.Button()
         Me.Button6 = New System.Windows.Forms.Button()
         Me.Button5 = New System.Windows.Forms.Button()
@@ -50,6 +51,7 @@ Partial Class Form1
         '
         'pnlMenu
         '
+        Me.pnlMenu.Controls.Add(Me.btnHistorialBin)
         Me.pnlMenu.Controls.Add(Me.btnGuiaDespacho)
         Me.pnlMenu.Controls.Add(Me.Button6)
         Me.pnlMenu.Controls.Add(Me.Button5)
@@ -76,6 +78,19 @@ Partial Class Form1
         Me.pnlMenu.Name = "pnlMenu"
         Me.pnlMenu.Size = New System.Drawing.Size(230, 1061)
         Me.pnlMenu.TabIndex = 2
+        '
+        'btnHistorialBin
+        '
+        Me.btnHistorialBin.Dock = System.Windows.Forms.DockStyle.Top
+        Me.btnHistorialBin.FlatStyle = System.Windows.Forms.FlatStyle.Flat
+        Me.btnHistorialBin.Font = New System.Drawing.Font("Microsoft Sans Serif", 13.8!, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, CType(0, Byte))
+        Me.btnHistorialBin.Location = New System.Drawing.Point(0, 1368)
+        Me.btnHistorialBin.Margin = New System.Windows.Forms.Padding(2)
+        Me.btnHistorialBin.Name = "btnHistorialBin"
+        Me.btnHistorialBin.Size = New System.Drawing.Size(230, 72)
+        Me.btnHistorialBin.TabIndex = 25
+        Me.btnHistorialBin.Text = "Historial de Bin"
+        Me.btnHistorialBin.UseVisualStyleBackColor = True
         '
         'btnGuiaDespacho
         '
@@ -391,4 +406,5 @@ Partial Class Form1
     Friend WithEvents Button5 As Button
     Friend WithEvents Button6 As Button
     Friend WithEvents btnGuiaDespacho As Button
+    Friend WithEvents btnHistorialBin As Button
 End Class

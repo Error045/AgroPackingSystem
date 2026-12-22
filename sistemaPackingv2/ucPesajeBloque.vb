@@ -177,7 +177,11 @@ Public Class ucPesajeBloque
 
         ' Descuento global de taras y prorrateo entre los bines del bloque
         Dim pesoNetoTotal As Double = pesoCapturado - sumaTaras
-        If pesoNetoTotal < 0 Then pesoNetoTotal = 0
+        If pesoNetoTotal <= 0 Then
+            MessageBox.Show($"El peso ({pesoCapturado:N1} kg) no supera la tara de los {_cantidadBines} bines ({sumaTaras:N1} kg). No se registró.",
+                            "Peso no válido", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        End If
 
         Dim netoPorBin As Double = Math.Round(pesoNetoTotal / _cantidadBines, 2)
         Dim listaItems As New List(Of RegistroPesajeItem)()

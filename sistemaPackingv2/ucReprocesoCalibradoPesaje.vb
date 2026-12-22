@@ -116,7 +116,7 @@ Public Class ucReprocesoCalibradoPesaje
         End If
 
         ' Registramos el pesaje en la sesión
-        sesionActual.RegistrarPesaje(totalRealBascula, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado)
+        If Not sesionActual.RegistrarPesaje(totalRealBascula, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado, brutoDeBalanza) Then Return
 
         If sesionActual.CicloCompleto Then
             FinalizarYEnviarAUbicacion()

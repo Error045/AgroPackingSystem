@@ -113,7 +113,7 @@ Public Class ucOrdenDespachoRepesaje
             Dim pesoBrutoEstePallet As Double = totalRealBascula - pesoAcumuladoAnterior
 
             sesionActual.PesoAcumuladoAnterior = 0
-            sesionActual.RegistrarPesaje(pesoBrutoEstePallet, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado)
+            If Not sesionActual.RegistrarPesaje(pesoBrutoEstePallet, controlPesajeUnico.TaraSeleccionada, controlPesajeUnico.IdContenedorSeleccionado, brutoDeBalanza) Then Return
 
             If sesionActual.CicloCompleto Then
                 FinalizarYEnviarAActualizar()
